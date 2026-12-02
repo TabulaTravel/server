@@ -1,4 +1,4 @@
-// Slug страницы места из EN-названия. Копия DiscoverIsraelNext/utils/slug.ts:
+// Slug страницы места из EN-названия. Копия webclient/utils/slug.ts:
 // адреса страниц уже в индексе поисковиков, алгоритмы должны совпадать.
 
 export const toSlug = (name: string) =>

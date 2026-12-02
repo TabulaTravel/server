@@ -14,7 +14,7 @@ export type Religion =
 
 export type PlaceTag = string; // 'hiking' | 'beach' | 'free' | 'bombShelter' | ...
 
-// Языки сайта — синхронно с DiscoverIsraelNext/i18n.config.ts
+// Языки сайта — синхронно с webclient/i18n.config.ts
 export const LOCALES = ['ru', 'en', 'he', 'ar', 'es', 'pt', 'fr', 'de', 'it', 'am'] as const;
 export type Locale = (typeof LOCALES)[number];
 

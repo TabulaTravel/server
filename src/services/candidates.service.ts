@@ -110,7 +110,7 @@ export class PublishError extends Error {
   }
 }
 
-// Адрес страницы места строится из EN-названия, как toSlug в DiscoverIsraelNext/utils/slug.ts
+// Адрес страницы места строится из EN-названия, как toSlug в webclient/utils/slug.ts
 const toSlug = (name: string) =>
   name
     .toLowerCase()

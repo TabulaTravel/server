@@ -1,6 +1,6 @@
 // Выдаёт пользователю custom claim role=admin — его проверяет requireAdmin в middleware/authenticate.ts.
 // Роль в профиле Users на бэкенде не учитывается, нужен именно claim.
-// Запуск из DiscoverIsraelNode:  node scripts/set-admin-claim.js user@example.com
+// Запуск из server:  node scripts/set-admin-claim.js user@example.com
 // После этого пользователю нужно перелогиниться (или подождать до часа), чтобы токен обновился.
 require('dotenv').config();
 const admin = require('firebase-admin');

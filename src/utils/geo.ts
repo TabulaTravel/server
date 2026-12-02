@@ -1,5 +1,5 @@
 // utils/geo.ts
-// Координаты мест: в базе встречаются и [lat, lng], и [lng, lat]. Та же эвристика во фронте: DiscoverIsraelNext/utils/geo.ts
+// Координаты мест: в базе встречаются и [lat, lng], и [lng, lat]. Та же эвристика во фронте: webclient/utils/geo.ts
 
 const isInIsraelBounds = (lat: number, lng: number) => lat >= 29 && lat <= 34.8 && lng >= 34 && lng <= 36.4;
 
