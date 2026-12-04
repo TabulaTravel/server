@@ -1,5 +1,14 @@
 import { Request, Response, NextFunction } from 'express';
 import * as usersService from '../services/users.service';
+import { User } from '../types';
+
+/**
+ * Роль в ответе — только из custom claim токена (её проверяет requireAdmin), а не из документа Users.
+ * Иначе фронт и /api/revalidate Next могут счесть админом того, у кого в документе записано 'admin'.
+ */
+function withClaimRole(user: User, req: Request): User {
+  return { ...user, role: req.user!.role };
+}
 
 /**
  * POST /api/users/register
@@ -10,19 +19,19 @@ import * as usersService from '../services/users.service';
 export async function register(req: Request, res: Response, next: NextFunction) {
   try {
     const uid = req.user!.uid;
-    const { name, surname, email, profilePicture, language, colorTheme } = req.body;
+    const { name, surname, profilePicture, language, colorTheme } = req.body ?? {};
 
     const user = await usersService.createUserIfNotExists({
       userID: uid,
       name: name ?? null,
       surname: surname ?? null,
-      email: email ?? req.user!.email ?? '',
+      email: req.user!.email ?? '', // только из токена: в теле можно прислать чужую почту
       profilePicture: profilePicture ?? null,
       language,
       colorTheme,
     });
 
-    res.status(200).json({ data: user });
+    res.status(200).json({ data: withClaimRole(user, req) });
   } catch (err) {
     next(err);
   }
@@ -42,7 +51,7 @@ export async function getMe(req: Request, res: Response, next: NextFunction) {
       return;
     }
 
-    res.json({ data: user });
+    res.json({ data: withClaimRole(user, req) });
   } catch (err) {
     next(err);
   }
@@ -55,7 +64,7 @@ export async function getMe(req: Request, res: Response, next: NextFunction) {
 export async function updateMe(req: Request, res: Response, next: NextFunction) {
   try {
     const uid = req.user!.uid;
-    const { name, surname, profilePicture, language, colorTheme } = req.body;
+    const { name, surname, profilePicture, language, colorTheme } = req.body ?? {};
 
     const updated = await usersService.updateUser(uid, {
       name,
@@ -65,7 +74,7 @@ export async function updateMe(req: Request, res: Response, next: NextFunction) 
       colorTheme,
     });
 
-    res.json({ data: updated });
+    res.json({ data: withClaimRole(updated, req) });
   } catch (err) {
     next(err);
   }
