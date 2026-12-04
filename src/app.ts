@@ -23,22 +23,21 @@ const app = express();
 app.set('trust proxy', 1);
 
 // --- Middleware ---
-const configuredClientUrl = process.env.CLIENT_URL;
-const allowedOrigins = [
-  configuredClientUrl,
-  'http://localhost:3000',
-  'http://localhost:3007',
-  'http://localhost:8081',
-  'http://localhost:5173',
-  'https://kirillhaifa.github.io'
-].filter(Boolean) as string[];
+// CORS: только наш фронт и localhost для разработки. Чужой сайт не может слать запросы из браузера пользователя.
+// Прод-домен фронта зашит на случай, если CLIENT_URL не задан. Серверные запросы (Next, скрипты) идут без Origin.
+const allowedOrigins = new Set(
+  [
+    process.env.CLIENT_URL?.replace(/\/+$/, ''), // Origin приходит без слеша в конце
+    'https://discoverisraelnext-production.up.railway.app',
+    'http://localhost:3000',
+    'http://localhost:3007',
+    'http://localhost:8081',
+    'http://localhost:5173',
+  ].filter(Boolean) as string[],
+);
 
 app.use(cors({
-  origin: (origin, callback) => {
-    if (!origin) return callback(null, true);
-    if (allowedOrigins.includes(origin)) return callback(null, true);
-    return callback(null, true); // allow temporarily to avoid blocking
-  },
+  origin: (origin, callback) => callback(null, !origin || allowedOrigins.has(origin)),
   methods: ['GET','POST','PUT','PATCH','DELETE'],
   credentials: true
 }));
