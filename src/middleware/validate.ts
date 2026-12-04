@@ -40,8 +40,8 @@ export const collectionSchema = z.object({
   isPublic: z.boolean().optional(),
 });
 
-function fail(res: Response, error: z.ZodError) {
-  const fields = error.issues.map((i) => `${i.path.join('.') || 'body'}: ${i.message}`);
+function fail(res: Response, error: z.ZodError, root = 'body') {
+  const fields = error.issues.map((i) => `${i.path.join('.') || root}: ${i.message}`);
   res.status(400).json({ error: 'Invalid request', fields });
 }
 
@@ -59,7 +59,7 @@ export function validateBody(schema: z.ZodType) {
 export function validateIdParam(name: string) {
   return (req: Request, res: Response, next: NextFunction) => {
     const parsed = idSchema.safeParse(req.params[name]);
-    if (!parsed.success) return fail(res, parsed.error);
+    if (!parsed.success) return fail(res, parsed.error, name);
     next();
   };
 }
