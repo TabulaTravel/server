@@ -13,6 +13,8 @@ redisClient.on('error', (err) => {
 export async function connectRedis() {
   if (!redisClient.isOpen) {
     await redisClient.connect();
-    console.log('✅ Redis connected:', redisUrl);
+    // без логина и пароля: строка подключения содержит пароль
+    const { host, port } = new URL(redisUrl);
+    console.log('✅ Redis connected:', `${host}:${port}`);
   }
 }
