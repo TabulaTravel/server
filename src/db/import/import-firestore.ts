@@ -98,7 +98,7 @@ async function main() {
       const placeIds = new Set<string>();
       const mediaByUrl = new Map<string, string>();
       const mediaRows: (typeof media.$inferInsert & { url: string })[] = [];
-      const placeMediaRows: { placeId: string; url: string; position: number }[] = [];
+      const placeMediaRows: { placeId: string; url: string; position: number; caption: string | null }[] = [];
       const placeRows: (typeof places.$inferInsert)[] = [];
       const translationRows: (typeof placeTranslations.$inferInsert)[] = [];
       const tagRows: (typeof placeTags.$inferInsert)[] = [];
@@ -192,7 +192,7 @@ async function main() {
           const url = text(ph.photoWay);
           if (!url) { list.push(`фото ${i + 1} без ссылки`); return; }
           addMedia(url, { author: text(ph.author), license: text(ph.license), sourcePage: text(ph.sourcePage) });
-          placeMediaRows.push({ placeId: p.id, url, position: i });
+          placeMediaRows.push({ placeId: p.id, url, position: i, caption: text(ph.photoName) });
         });
         if (!p.photos?.length) list.push('нет фото');
         note(where, list);
@@ -214,8 +214,10 @@ async function main() {
       for (const part of chunk(priceRows)) if (part.length) await tx.insert(placePrices).values(part);
       for (const part of chunk(hoursRows)) if (part.length) await tx.insert(placeHours).values(part);
       for (const part of chunk(noteRows)) if (part.length) await tx.insert(placeHoursNotes).values(part);
-      const pm = placeMediaRows.map((r) => ({ placeId: r.placeId, mediaId: mediaByUrl.get(r.url)!, position: r.position }));
-      const pmUnique = [...new Map(pm.map((r) => [`${r.placeId}|${r.mediaId}`, r])).values()];
+      const pm = placeMediaRows.map((r) => ({ placeId: r.placeId, mediaId: mediaByUrl.get(r.url)!, position: r.position, caption: r.caption }));
+      // Повтор ссылки внутри места: остаётся первая копия (её позиция и подпись)
+      const pmSeen = new Set<string>();
+      const pmUnique = pm.filter((r) => { const k = `${r.placeId}|${r.mediaId}`; return !pmSeen.has(k) && !!pmSeen.add(k); });
       if (pmUnique.length < pm.length) stats.push(`фото: ${pm.length - pmUnique.length} повторов внутри одного места убрано`);
       for (const part of chunk(pmUnique)) await tx.insert(placeMedia).values(part);
       // Старые адреса (пробелы → дефисы), если не заняты действующими

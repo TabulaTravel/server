@@ -1,8 +1,7 @@
-import { db } from '../config/firebase';
-import { updatePlaceInCache } from './places.service';
-
-const USERS_COLLECTION = 'Users';
-const PLACES_COLLECTION = 'places';
+// Оценки в таблице ratings. Счётчики места и пользователя ведёт триггер ratings_aggregate в той же транзакции,
+// поэтому гонок между оценками нет и пересчитывать ничего не нужно
+import { sql } from '../db/client';
+import { HttpError } from '../middleware/authenticate';
 
 export interface RatingEntry {
   placeId: string;
@@ -14,150 +13,41 @@ export interface PlaceRatingSummary {
   count: number;
 }
 
-/**
- * Добавить или обновить оценку — атомарная транзакция.
- * Итого: 2 чтения + 2 записи, race condition невозможен.
- */
-export async function submitRating(
-  uid: string,
-  placeId: string,
-  newRating: number,
-): Promise<void> {
-  const userRef = db.collection(USERS_COLLECTION).doc(uid);
-  const placeRef = db.collection(PLACES_COLLECTION).doc(placeId);
+/** Добавить или заменить оценку. Оценка — заодно отметка «был здесь» */
+export async function submitRating(userId: string, placeId: string, score: number): Promise<void> {
+  await sql.begin(async (tx) => {
+    const [place] = await tx`select 1 from public_places where id = ${placeId}`;
+    if (!place) throw new HttpError(404, 'Place not found');
+    await tx`
+      insert into ratings (user_id, place_id, score) values (${userId}, ${placeId}, ${score})
+      on conflict (user_id, place_id) do update set score = excluded.score`;
+    await tx`
+      insert into place_visits (user_id, place_id, source) values (${userId}, ${placeId}, 'rating')
+      on conflict do nothing`;
+  });
+}
 
-  // Результаты транзакции нужны снаружи для обновления Redis-кэша
-  let newRatingsSum = 0;
-  let newRatingsCount = 0;
-  let newAverageRating: number | null = null;
-
-  await db.runTransaction(async (tx) => {
-    const [userDoc, placeDoc] = await Promise.all([tx.get(userRef), tx.get(placeRef)]);
-
-    if (!userDoc.exists) throw new Error('User does not exist.');
-    if (!placeDoc.exists) throw new Error('Place does not exist.');
-
-    const userData = userDoc.data()!;
-    const ratings: RatingEntry[] = userData.ratings ?? [];
-    const idx = ratings.findIndex((r) => r.placeId === placeId);
-    const oldRating: number | null = idx >= 0 ? ratings[idx].rating : null;
-
-    if (idx >= 0) {
-      ratings[idx].rating = newRating;
-    } else {
-      ratings.push({ placeId, rating: newRating });
+/** Удалить оценку; отметка «был здесь», поставленная этой оценкой, уходит вместе с ней */
+export async function deleteRating(userId: string, placeId: string): Promise<void> {
+  await sql.begin(async (tx) => {
+    const deleted = await tx`delete from ratings where user_id = ${userId} and place_id = ${placeId} returning 1`;
+    if (deleted.length) {
+      await tx`delete from place_visits where user_id = ${userId} and place_id = ${placeId} and source = 'rating'`;
     }
-
-    const placeData = placeDoc.data()!;
-    let ratingsSum: number = placeData.ratingsSum ?? 0;
-    let ratingsCount: number = placeData.ratingsCount ?? 0;
-
-    if (oldRating !== null) {
-      ratingsSum = ratingsSum - oldRating + newRating; // замена — счётчик не меняем
-    } else {
-      ratingsSum += newRating;
-      ratingsCount += 1;
-    }
-
-    const averageRating = ratingsCount > 0
-      ? Math.round((ratingsSum / ratingsCount) * 10) / 10
-      : null;
-
-    // Передаём результат наружу из колбэка транзакции
-    newRatingsSum = ratingsSum;
-    newRatingsCount = ratingsCount;
-    newAverageRating = averageRating;
-
-    tx.update(userRef, { ratings });
-    tx.update(placeRef, { ratingsSum, ratingsCount, averageRating });
-  });
-
-  // Точечно обновляем Redis — не сбрасываем весь список мест
-  await updatePlaceInCache(placeId, {
-    averageRating: newAverageRating ?? undefined,
-    ratingsCount: newRatingsCount,
-    ratingsSum: newRatingsSum,
   });
 }
 
-/**
- * Удалить оценку пользователя — атомарная транзакция.
- */
-export async function deleteRating(uid: string, placeId: string): Promise<void> {
-  const userRef = db.collection(USERS_COLLECTION).doc(uid);
-  const placeRef = db.collection(PLACES_COLLECTION).doc(placeId);
-
-  let newRatingsSum = 0;
-  let newRatingsCount = 0;
-  let newAverageRating: number | null = null;
-  let hadRating = false;
-
-  await db.runTransaction(async (tx) => {
-    const [userDoc, placeDoc] = await Promise.all([tx.get(userRef), tx.get(placeRef)]);
-
-    if (!userDoc.exists) throw new Error('User does not exist.');
-    if (!placeDoc.exists) throw new Error('Place does not exist.');
-
-    const userData = userDoc.data()!;
-    const ratings: RatingEntry[] = userData.ratings ?? [];
-    const existing = ratings.find((r) => r.placeId === placeId);
-
-    if (!existing) return; // оценки не было — выходим без изменений
-
-    hadRating = true;
-    const updatedRatings = ratings.filter((r) => r.placeId !== placeId);
-
-    const placeData = placeDoc.data()!;
-    let ratingsSum: number = (placeData.ratingsSum ?? 0) - existing.rating;
-    let ratingsCount: number = Math.max(0, (placeData.ratingsCount ?? 1) - 1);
-
-    const averageRating = ratingsCount > 0
-      ? Math.round((ratingsSum / ratingsCount) * 10) / 10
-      : null;
-
-    newRatingsSum = ratingsSum;
-    newRatingsCount = ratingsCount;
-    newAverageRating = averageRating;
-
-    tx.update(userRef, { ratings: updatedRatings });
-    tx.update(placeRef, { ratingsSum, ratingsCount, averageRating });
-  });
-
-  // Обновляем кэш только если оценка реально была удалена
-  if (hadRating) {
-    await updatePlaceInCache(placeId, {
-      averageRating: newAverageRating ?? undefined,
-      ratingsCount: newRatingsCount,
-      ratingsSum: newRatingsSum,
-    });
-  }
+/** Все оценки пользователя, старые первыми */
+export async function getMyRatings(userId: string): Promise<RatingEntry[]> {
+  const rows = await sql<RatingEntry[]>`
+    select place_id "placeId", score::int rating from ratings where user_id = ${userId} order by created_at, place_id`;
+  return [...rows];
 }
 
-/**
- * Получить все оценки текущего пользователя.
- */
-export async function getMyRatings(uid: string): Promise<RatingEntry[]> {
-  const userRef = db.collection(USERS_COLLECTION).doc(uid);
-  const userDoc = await userRef.get();
-
-  if (!userDoc.exists) throw new Error('User does not exist.');
-
-  return (userDoc.data()!.ratings ?? []) as RatingEntry[];
-}
-
-/**
- * Получить средний рейтинг места — читает одно поле одного документа.
- */
+/** Средняя (до десятых) и число оценок места; места нет — как раньше, пустая сводка */
 export async function getRatingsByPlace(placeId: string): Promise<PlaceRatingSummary> {
-  const placeDoc = await db.collection(PLACES_COLLECTION).doc(placeId).get();
-
-  if (!placeDoc.exists) {
-    return { averageRating: null, count: 0 };
-  }
-
-  const data = placeDoc.data()!;
-  return {
-    averageRating: data.averageRating ?? null,
-    count: data.ratingsCount ?? 0,
-  };
+  const [row] = await sql<{ rating_count: number; rating_sum: number }[]>`
+    select rating_count, rating_sum from public_places where id = ${placeId}`;
+  if (!row || row.rating_count === 0) return { averageRating: null, count: row?.rating_count ?? 0 };
+  return { averageRating: Math.round((row.rating_sum / row.rating_count) * 10) / 10, count: row.rating_count };
 }

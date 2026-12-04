@@ -49,6 +49,8 @@ export const placeMedia = pgTable(
     placeId: text('place_id').notNull().references(() => places.id, { onDelete: 'cascade' }),
     mediaId: uuid('media_id').notNull().references(() => media.id, { onDelete: 'cascade' }),
     position: smallint('position').notNull(),
+    /** Подпись фото у этого места (сейчас на английском, как было в Firestore) */
+    caption: text('caption'),
   },
   (t) => [primaryKey({ columns: [t.placeId, t.mediaId] }), index('place_media_order_idx').on(t.placeId, t.position)],
 );

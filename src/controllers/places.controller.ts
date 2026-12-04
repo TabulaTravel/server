@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import * as placesService from '../services/places.service';
 import { isInternalRequest } from '../middleware/trusted';
-import { LOCALES, Locale, Place, PlacesFilter, PlaceView } from '../types';
+import { LOCALES, Locale, PlacesFilter, PlaceView } from '../types';
 
 const MAX_LIMIT = 100;
 const DEFAULT_LIMIT = 20;
@@ -97,16 +97,13 @@ export async function getAll(req: Request, res: Response, next: NextFunction) {
       return;
     }
 
-    let places = await placesService.getPlaces(filters);
-    if (sort) places = placesService.sortPlaces(places, sort);
-    const shapeAll = (items: Place[]) => items.map(p => placesService.shapePlace(p, shape.view, shape.lang));
-
     if (page === undefined && limit === undefined) {
       if (!filters.ids && req.user?.role !== 'admin' && !isInternalRequest(req)) {
         res.status(400).json({ error: `page/limit required (limit up to ${MAX_LIMIT}) or ids` });
         return;
       }
-      res.json({ data: shapeAll(places), count: places.length });
+      const all = await placesService.loadPlaces(await placesService.findPlaceIds(filters, sort), shape);
+      res.json({ data: all, count: all.length });
       return;
     }
 
@@ -117,15 +114,16 @@ export async function getAll(req: Request, res: Response, next: NextFunction) {
       return;
     }
 
+    const ids = await placesService.findPlaceIds(filters, sort);
     const start = (pageNum - 1) * limitNum;
-    const data = shapeAll(places.slice(start, start + limitNum));
+    const data = await placesService.loadPlaces(ids.slice(start, start + limitNum), shape);
     res.json({
       data,
       count: data.length,
-      total: places.length,
+      total: ids.length,
       page: pageNum,
       limit: limitNum,
-      hasMore: start + limitNum < places.length,
+      hasMore: start + limitNum < ids.length,
     });
   } catch (err) {
     next(err);
@@ -143,7 +141,7 @@ export async function getMapPoints(req: Request, res: Response, next: NextFuncti
       res.status(400).json({ error: filters });
       return;
     }
-    const data = placesService.toMapPoints(await placesService.getPlaces(filters));
+    const data = await placesService.getMapPoints(filters);
     res.json({ data, count: data.length });
   } catch (err) {
     next(err);
@@ -177,48 +175,33 @@ export async function getBySlug(req: Request<{ slug: string }>, res: Response, n
       res.status(400).json({ error: shape });
       return;
     }
-    const place = await placesService.getPlaceBySlug(req.params.slug);
+    const place = await placesService.getPlaceBySlug(req.params.slug, shape);
     if (!place) {
       res.status(404).json({ error: 'Place not found' });
       return;
     }
-    res.json({ data: placesService.shapePlace(place, shape.view, shape.lang) });
+    res.json({ data: place });
   } catch (err) {
     next(err);
   }
 }
 
-export async function invalidateCache(_req: Request, res: Response, next: NextFunction) {
-  try {
-    await placesService.invalidatePlacesCache();
-    res.json({ message: 'Cache invalidated' });
-  } catch (err) {
-    next(err);
-  }
+/** DELETE /api/places/cache — кэша мест больше нет (читаем из Postgres); оставлено, пока админка его вызывает */
+export function invalidateCache(_req: Request, res: Response) {
+  res.json({ message: 'Cache invalidated' });
 }
 
 /**
- * GET /api/places/:id — место из Firestore целиком.
- * С view или lang — из кэша и в этой форме (карточка при наведении на точку карты: view=card&lang=xx).
+ * GET /api/places/:id — место целиком; view и lang — в этой форме (карточка при наведении на точку карты: view=card&lang=xx).
  */
 export async function getById(req: Request<{ id: string }>, res: Response, next: NextFunction) {
   try {
-    const { id } = req.params;
-    if (req.query.view !== undefined || req.query.lang !== undefined) {
-      const shape = parseShape(req.query);
-      if (typeof shape === 'string') {
-        res.status(400).json({ error: shape });
-        return;
-      }
-      const cached = await placesService.getCachedPlaceById(id);
-      if (!cached) {
-        res.status(404).json({ error: 'Place not found' });
-        return;
-      }
-      res.json({ data: placesService.shapePlace(cached, shape.view, shape.lang) });
+    const shape = parseShape(req.query);
+    if (typeof shape === 'string') {
+      res.status(400).json({ error: shape });
       return;
     }
-    const place = await placesService.getPlaceById(id);
+    const place = await placesService.getPlaceById(req.params.id, shape);
     if (!place) {
       res.status(404).json({ error: 'Place not found' });
       return;
@@ -234,7 +217,7 @@ export async function getById(req: Request<{ id: string }>, res: Response, next:
  */
 export async function createPlace(req: Request, res: Response, next: NextFunction) {
   try {
-    const place = await placesService.createPlace(req.body as Omit<Place, 'id'>);
+    const place = await placesService.createPlace(req.body ?? {});
     res.status(201).json({ data: place });
   } catch (err) {
     next(err);
@@ -247,7 +230,7 @@ export async function createPlace(req: Request, res: Response, next: NextFunctio
 export async function updatePlace(req: Request<{ id: string }>, res: Response, next: NextFunction) {
   try {
     const { id } = req.params;
-    const place = await placesService.updatePlace(id, req.body);
+    const place = await placesService.updatePlace(id, req.body ?? {});
     res.json({ data: place });
   } catch (err) {
     next(err);

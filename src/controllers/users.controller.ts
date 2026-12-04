@@ -1,14 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import * as usersService from '../services/users.service';
-import { User } from '../types';
 
-/**
- * Роль в ответе — только из custom claim токена (её проверяет requireAdmin), а не из документа Users.
- * Иначе фронт и /api/revalidate Next могут счесть админом того, у кого в документе записано 'admin'.
- */
-function withClaimRole(user: User, req: Request): User {
-  return { ...user, role: req.user!.role };
-}
 
 /**
  * POST /api/users/register
@@ -26,12 +18,13 @@ export async function register(req: Request, res: Response, next: NextFunction) 
       name: name ?? null,
       surname: surname ?? null,
       email: req.user!.email ?? '', // только из токена: в теле можно прислать чужую почту
+      emailVerified: req.user!.emailVerified,
       profilePicture: profilePicture ?? null,
       language,
       colorTheme,
     });
 
-    res.status(200).json({ data: withClaimRole(user, req) });
+    res.status(200).json({ data: user });
   } catch (err) {
     next(err);
   }
@@ -51,7 +44,7 @@ export async function getMe(req: Request, res: Response, next: NextFunction) {
       return;
     }
 
-    res.json({ data: withClaimRole(user, req) });
+    res.json({ data: user });
   } catch (err) {
     next(err);
   }
@@ -74,7 +67,11 @@ export async function updateMe(req: Request, res: Response, next: NextFunction) 
       colorTheme,
     });
 
-    res.json({ data: withClaimRole(updated, req) });
+    if (!updated) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+    res.json({ data: updated });
   } catch (err) {
     next(err);
   }

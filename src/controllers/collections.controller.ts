@@ -91,7 +91,7 @@ export async function createCollectionHandler(req: Request, res: Response, next:
       isPublic: role === 'admin' && body.isPublic === true,
     };
     if (Array.isArray(body.collectionPhotos)) data.collectionPhotos = body.collectionPhotos.map(String);
-    const collection = await createCollection(data, uid);
+    const collection = await createCollection(data, uid, role === 'admin');
     res.status(201).json({ data: collection });
   } catch (error) {
     next(error);

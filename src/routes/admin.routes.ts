@@ -1,7 +1,5 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { authenticate, requireAdmin } from '../middleware/authenticate';
-import { redisClient } from '../config/redis';
-import { invalidatePlacesCache } from '../services/places.service';
 import {
   getModerationCandidates,
   moveCandidate,
@@ -16,40 +14,13 @@ import {
 const router = Router();
 
 /**
- * POST /api/admin/cache/clear
- * Body: { keys: string[] }  — список ключей Redis для инвалидации.
- * Если keys не передан — очищает все известные публичные кэши.
- *
- * Известные ключи:
- *   collections:public
- *   collectionGroups:public
- *   places:all
+ * POST /api/admin/cache/clear — кэшей больше нет: всё читается из Postgres.
+ * Оставлен, пока админка его вызывает; отвечает в прежнем формате, ничего не удаляя
  */
-const KNOWN_CACHE_KEYS = ['collections:public', 'collectionGroups:public', 'places:all'];
-
-router.post(
-  '/cache/clear',
-  authenticate,
-  requireAdmin,
-  async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const keys: string[] = Array.isArray(req.body.keys)
-        ? req.body.keys
-        : KNOWN_CACHE_KEYS;
-
-      const results: Record<string, number> = {};
-      for (const key of keys) {
-        results[key] = await redisClient.del(key);
-        // места ещё и в памяти процессов: меняем версию, иначе они продолжат отдавать старый список
-        if (key === 'places:all') await invalidatePlacesCache();
-      }
-
-      res.json({ success: true, deleted: results });
-    } catch (error) {
-      next(error);
-    }
-  }
-);
+router.post('/cache/clear', authenticate, requireAdmin, (req: Request, res: Response) => {
+  const keys: string[] = Array.isArray(req.body?.keys) ? req.body.keys.map(String) : [];
+  res.json({ success: true, deleted: Object.fromEntries(keys.map((k) => [k, 0])) });
+});
 
 /**
  * GET /api/admin/moderation?status=moderation&limit=20&after=<id>

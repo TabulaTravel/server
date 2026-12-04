@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
+import { userIdOf } from '../middleware/authenticate';
 import * as wishlistService from '../services/wishlist.service';
-import { shapePlace } from '../services/places.service';
 
 /**
  * POST /api/users/me/wishlist/:placeId
@@ -8,9 +8,9 @@ import { shapePlace } from '../services/places.service';
  */
 export async function add(req: Request<{ placeId: string }>, res: Response, next: NextFunction) {
   try {
-    const uid = req.user!.uid;
+    const userId = userIdOf(req);
     const { placeId } = req.params;
-    await wishlistService.addToWishlist(uid, placeId);
+    await wishlistService.addToWishlist(userId, placeId);
     res.status(200).json({ message: 'Added to wishlist' });
   } catch (err) {
     next(err);
@@ -23,9 +23,9 @@ export async function add(req: Request<{ placeId: string }>, res: Response, next
  */
 export async function remove(req: Request<{ placeId: string }>, res: Response, next: NextFunction) {
   try {
-    const uid = req.user!.uid;
+    const userId = userIdOf(req);
     const { placeId } = req.params;
-    await wishlistService.removeFromWishlist(uid, placeId);
+    await wishlistService.removeFromWishlist(userId, placeId);
     res.status(200).json({ message: 'Removed from wishlist' });
   } catch (err) {
     next(err);
@@ -38,9 +38,9 @@ export async function remove(req: Request<{ placeId: string }>, res: Response, n
  */
 export async function getWishlist(req: Request, res: Response, next: NextFunction) {
   try {
-    const uid = req.user!.uid;
+    const userId = userIdOf(req);
     // карточки без extendedDescription: длинный текст нужен только на странице места
-    const places = (await wishlistService.getWishlistPlaces(uid)).map((p) => shapePlace(p, 'card'));
+    const places = await wishlistService.getWishlistPlaces(userId);
     res.json({ data: places, count: places.length });
   } catch (err) {
     next(err);
