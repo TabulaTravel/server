@@ -113,12 +113,13 @@ export async function updateUser(uid: string, data: UpdateUserData): Promise<Use
 
   const safeData: Partial<UpdateUserData> = {};
   for (const key of allowed) {
-    if (key in data) {
+    // undefined — поле не прислали; Firestore на undefined падает
+    if (data[key] !== undefined) {
       (safeData as any)[key] = data[key];
     }
   }
 
-  await userRef.update(safeData);
+  if (Object.keys(safeData).length > 0) await userRef.update(safeData);
 
   const updated = await userRef.get();
   const d = updated.data()!;

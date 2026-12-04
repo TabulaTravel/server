@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import * as collectionsController from '../controllers/collections.controller';
 import { authenticate, optionalAuth, requireAdmin } from '../middleware/authenticate';
+import { collectionSchema, validateBody } from '../middleware/validate';
 
 const router = Router();
 
@@ -17,7 +18,7 @@ router.get('/my', authenticate, collectionsController.listMyCollections);
 router.get('/:id', optionalAuth, collectionsController.getCollection);
 
 // POST /api/collections         — создать коллекцию
-router.post('/', authenticate, collectionsController.createCollectionHandler);
+router.post('/', authenticate, validateBody(collectionSchema), collectionsController.createCollectionHandler);
 
 // PATCH /api/collections/:id     — обновить коллекцию (только admin)
 router.patch('/:id', authenticate, requireAdmin, collectionsController.updateCollectionHandler);

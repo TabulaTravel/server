@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import compression from 'compression';
+import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import * as dotenv from 'dotenv';
 
@@ -23,6 +24,9 @@ const app = express();
 app.set('trust proxy', 1);
 
 // --- Middleware ---
+// Защитные заголовки. API отдаёт только JSON; cross-origin — чтобы ответы можно было читать с фронта
+app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+
 // CORS: только наш фронт и localhost для разработки. Чужой сайт не может слать запросы из браузера пользователя.
 // Прод-домен фронта зашит на случай, если CLIENT_URL не задан. Серверные запросы (Next, скрипты) идут без Origin.
 const allowedOrigins = new Set(
