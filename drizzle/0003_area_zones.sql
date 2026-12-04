@@ -1,0 +1,2 @@
+ALTER TABLE "areas" DROP CONSTRAINT "areas_kind_check";--> statement-breakpoint
+ALTER TABLE "areas" ADD CONSTRAINT "areas_kind_check" CHECK ("areas"."kind" in ('country','zone','region','city','district'));

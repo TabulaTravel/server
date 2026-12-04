@@ -1,0 +1,682 @@
+{
+ "groups": [
+  {
+   "key": "category",
+   "sort": 1,
+   "labels": {
+    "en": "Type of place",
+    "ru": "Тип места",
+    "he": "סוג מקום",
+    "ar": "نوع المكان",
+    "es": "Tipo de lugar",
+    "pt": "Tipo de lugar",
+    "fr": "Type de lieu",
+    "de": "Art des Ortes",
+    "it": "Tipo di luogo",
+    "am": "የቦታ አይነት"
+   }
+  },
+  {
+   "key": "amenity",
+   "sort": 2,
+   "labels": {
+    "en": "Amenities",
+    "ru": "Удобства",
+    "he": "שירותים",
+    "ar": "المرافق",
+    "es": "Servicios",
+    "pt": "Comodidades",
+    "fr": "Équipements",
+    "de": "Ausstattung",
+    "it": "Servizi",
+    "am": "አገልግሎቶች"
+   }
+  },
+  {
+   "key": "access",
+   "sort": 3,
+   "labels": {
+    "en": "Suitable for",
+    "ru": "Кому подходит",
+    "he": "מתאים ל",
+    "ar": "مناسب لـ",
+    "es": "Apto para",
+    "pt": "Indicado para",
+    "fr": "Adapté à",
+    "de": "Geeignet für",
+    "it": "Adatto a",
+    "am": "ተስማሚ ለ"
+   }
+  },
+  {
+   "key": "religion",
+   "sort": 4,
+   "labels": {
+    "en": "Religion",
+    "ru": "Религия",
+    "he": "דת",
+    "ar": "الدين",
+    "es": "Religión",
+    "pt": "Religião",
+    "fr": "Religion",
+    "de": "Religion",
+    "it": "Religione",
+    "am": "ሃይማኖት"
+   }
+  },
+  {
+   "key": "designation",
+   "sort": 5,
+   "labels": {
+    "en": "Status",
+    "ru": "Статус",
+    "he": "מעמד",
+    "ar": "التصنيف",
+    "es": "Estatus",
+    "pt": "Status",
+    "fr": "Statut",
+    "de": "Status",
+    "it": "Status",
+    "am": "ደረጃ"
+   }
+  },
+  {
+   "key": "feature",
+   "sort": 6,
+   "labels": {
+    "en": "Features",
+    "ru": "Особенности",
+    "he": "מאפיינים",
+    "ar": "ميزات",
+    "es": "Características",
+    "pt": "Características",
+    "fr": "Particularités",
+    "de": "Besonderheiten",
+    "it": "Caratteristiche",
+    "am": "ባህሪያት"
+   }
+  }
+ ],
+ "tags": [
+  {
+   "key": "camping",
+   "group": "category",
+   "sort": 1,
+   "icon": null,
+   "color": "#1F1F1F",
+   "aiHint": "By what the place is: a campsite.",
+   "labels": {
+    "en": "Camping",
+    "ru": "Кемпинги",
+    "he": "קמפינג",
+    "ar": "تخييم",
+    "es": "Camping",
+    "pt": "Camping",
+    "fr": "Camping",
+    "de": "Camping",
+    "it": "Campeggio",
+    "am": "ካምፕ"
+   }
+  },
+  {
+   "key": "nationalPark",
+   "group": "category",
+   "sort": 2,
+   "icon": "MdOutlineForest",
+   "color": "#1B6E3C",
+   "aiHint": "By what the place is: a national park.",
+   "labels": {
+    "en": "National Park",
+    "ru": "Национальный парк",
+    "he": "גן לאומי",
+    "ar": "حديقة وطنية",
+    "es": "Parque nacional",
+    "pt": "Parque nacional",
+    "fr": "Parc national",
+    "de": "Nationalpark",
+    "it": "Parco nazionale",
+    "am": "ብሔራዊ ፓርክ"
+   }
+  },
+  {
+   "key": "beach",
+   "group": "category",
+   "sort": 3,
+   "icon": "TbSunset2",
+   "color": "#2F80ED",
+   "aiHint": "By what the place is: a beach.",
+   "labels": {
+    "en": "Beach",
+    "ru": "Пляж",
+    "he": "חוף",
+    "ar": "شاطئ",
+    "es": "Playa",
+    "pt": "Praia",
+    "fr": "Plage",
+    "de": "Strand",
+    "it": "Spiaggia",
+    "am": "የባህር ዳርቻ"
+   }
+  },
+  {
+   "key": "historical",
+   "group": "category",
+   "sort": 4,
+   "icon": "GiAncientColumns",
+   "color": "#9B51E0",
+   "aiHint": "By what the place is: a historical site.",
+   "labels": {
+    "en": "Historical",
+    "ru": "Историческое",
+    "he": "היסטורי",
+    "ar": "تاريخي",
+    "es": "Histórico",
+    "pt": "Histórico",
+    "fr": "Historique",
+    "de": "Historisch",
+    "it": "Storico",
+    "am": "ታሪካዊ"
+   }
+  },
+  {
+   "key": "hiking",
+   "group": "category",
+   "sort": 5,
+   "icon": "LiaHikingSolid",
+   "color": "#7CB342",
+   "aiHint": "A real trail, not just a path to the car park.",
+   "labels": {
+    "en": "Hiking",
+    "ru": "Походы",
+    "he": "טיולים",
+    "ar": "مسارات المشي",
+    "es": "Senderismo",
+    "pt": "Trilhas",
+    "fr": "Randonnée",
+    "de": "Wandern",
+    "it": "Escursionismo",
+    "am": "የእግር ጉዞ"
+   }
+  },
+  {
+   "key": "view",
+   "group": "category",
+   "sort": 6,
+   "icon": "PiBinocularsLight",
+   "color": "#00A6A6",
+   "aiHint": "A real panorama is the point of the place or a named part of it.",
+   "labels": {
+    "en": "View",
+    "ru": "Видовые точки",
+    "he": "תצפיות",
+    "ar": "إطلالات",
+    "es": "Miradores",
+    "pt": "Mirantes",
+    "fr": "Points de vue",
+    "de": "Aussichtspunkte",
+    "it": "Panorami",
+    "am": "የእይታ ቦታዎች"
+   }
+  },
+  {
+   "key": "parking",
+   "group": "amenity",
+   "sort": 1,
+   "icon": "FaParking",
+   "color": null,
+   "aiHint": "Set by code from nearby parking in OSM.",
+   "labels": {
+    "en": "Parking",
+    "ru": "Парковка",
+    "he": "חניה",
+    "ar": "موقف سيارات",
+    "es": "Aparcamiento",
+    "pt": "Estacionamento",
+    "fr": "Parking",
+    "de": "Parkplatz",
+    "it": "Parcheggio",
+    "am": "የመኪና ማቆሚያ"
+   }
+  },
+  {
+   "key": "toilets",
+   "group": "amenity",
+   "sort": 2,
+   "icon": null,
+   "color": null,
+   "aiHint": "Set by code from nearby toilets in OSM.",
+   "labels": {
+    "en": "Toilets",
+    "ru": "Туалеты",
+    "he": "שירותים",
+    "ar": "دورات مياه",
+    "es": "Baños",
+    "pt": "Banheiros",
+    "fr": "Toilettes",
+    "de": "Toiletten",
+    "it": "Servizi igienici",
+    "am": "መጸዳጃ ቤት"
+   }
+  },
+  {
+   "key": "drinkingWater",
+   "group": "amenity",
+   "sort": 3,
+   "icon": null,
+   "color": null,
+   "aiHint": "Drinking water is stated on site.",
+   "labels": {
+    "en": "Drinking Water",
+    "ru": "Питьевая вода",
+    "he": "מים לשתייה",
+    "ar": "مياه شرب",
+    "es": "Agua potable",
+    "pt": "Água potável",
+    "fr": "Eau potable",
+    "de": "Trinkwasser",
+    "it": "Acqua potabile",
+    "am": "የመጠጥ ውሃ"
+   }
+  },
+  {
+   "key": "wifi",
+   "group": "amenity",
+   "sort": 4,
+   "icon": "FaWifi",
+   "color": null,
+   "aiHint": null,
+   "labels": {
+    "en": "Wi-Fi",
+    "ru": "Wi-Fi",
+    "he": "וויי-פיי",
+    "ar": "واي فاي",
+    "es": "Wi-Fi",
+    "pt": "Wi-Fi",
+    "fr": "Wi-Fi",
+    "de": "WLAN",
+    "it": "Wi-Fi",
+    "am": "Wi-Fi"
+   }
+  },
+  {
+   "key": "cafe",
+   "group": "amenity",
+   "sort": 5,
+   "icon": null,
+   "color": null,
+   "aiHint": "A cafe is stated on site.",
+   "labels": {
+    "en": "Cafe",
+    "ru": "Кафе",
+    "he": "בית קפה",
+    "ar": "مقهى",
+    "es": "Cafetería",
+    "pt": "Café",
+    "fr": "Café",
+    "de": "Café",
+    "it": "Bar",
+    "am": "ካፌ"
+   }
+  },
+  {
+   "key": "grill",
+   "group": "amenity",
+   "sort": 6,
+   "icon": "MdOutlineOutdoorGrill",
+   "color": null,
+   "aiHint": "Grilling is explicitly allowed. Also set by code for mapped grill areas.",
+   "labels": {
+    "en": "Grill",
+    "ru": "Гриль",
+    "he": "גריל",
+    "ar": "شواء",
+    "es": "Barbacoa",
+    "pt": "Churrasqueira",
+    "fr": "Barbecue",
+    "de": "Grillen",
+    "it": "Barbecue",
+    "am": "ጥብስ"
+   }
+  },
+  {
+   "key": "accessible",
+   "group": "access",
+   "sort": 1,
+   "icon": "MdAccessible",
+   "color": null,
+   "aiHint": "Wheelchair access is stated.",
+   "labels": {
+    "en": "Accessible",
+    "ru": "Доступность",
+    "he": "נגיש",
+    "ar": "مهيأ لذوي الإعاقة",
+    "es": "Accesible",
+    "pt": "Acessível",
+    "fr": "Accessible PMR",
+    "de": "Barrierefrei",
+    "it": "Accessibile",
+    "am": "ለአካል ጉዳተኞች ተደራሽ"
+   }
+  },
+  {
+   "key": "kidsFriendly",
+   "group": "access",
+   "sort": 2,
+   "icon": "MdChildFriendly",
+   "color": null,
+   "aiHint": "Default. Remove only if the facts mention steep climbing, ladders, exposure or real danger.",
+   "labels": {
+    "en": "Kids Friendly",
+    "ru": "Для детей",
+    "he": "ידידותי לילדים",
+    "ar": "مناسب للأطفال",
+    "es": "Para niños",
+    "pt": "Para crianças",
+    "fr": "Adapté aux enfants",
+    "de": "Kinderfreundlich",
+    "it": "Per bambini",
+    "am": "ለልጆች ተስማሚ"
+   }
+  },
+  {
+   "key": "pets",
+   "group": "access",
+   "sort": 3,
+   "icon": "LiaDogSolid",
+   "color": null,
+   "aiHint": "Dogs are explicitly allowed.",
+   "labels": {
+    "en": "Pets",
+    "ru": "С животными",
+    "he": "עם בעלי חיים",
+    "ar": "حيوانات أليفة",
+    "es": "Mascotas",
+    "pt": "Pets",
+    "fr": "Animaux",
+    "de": "Haustiere",
+    "it": "Animali",
+    "am": "የቤት እንስሳት"
+   }
+  },
+  {
+   "key": "transport",
+   "group": "access",
+   "sort": 4,
+   "icon": "IoBusOutline",
+   "color": null,
+   "aiHint": "Set by code from nearby public transport stops in OSM.",
+   "labels": {
+    "en": "Transport",
+    "ru": "Транспорт",
+    "he": "תחבורה",
+    "ar": "مواصلات",
+    "es": "Transporte",
+    "pt": "Transporte",
+    "fr": "Transports",
+    "de": "ÖPNV",
+    "it": "Trasporti",
+    "am": "ትራንስፖርት"
+   }
+  },
+  {
+   "key": "jewish",
+   "group": "religion",
+   "sort": 1,
+   "icon": null,
+   "color": null,
+   "aiHint": "Only for places of worship or pilgrimage of this religion.",
+   "labels": {
+    "en": "Jewish",
+    "ru": "Иудаизм",
+    "he": "יהודי",
+    "ar": "يهودي",
+    "es": "Judaísmo",
+    "pt": "Judaísmo",
+    "fr": "Juif",
+    "de": "Jüdisch",
+    "it": "Ebraismo",
+    "am": "አይሁዳዊ"
+   }
+  },
+  {
+   "key": "christian",
+   "group": "religion",
+   "sort": 2,
+   "icon": null,
+   "color": null,
+   "aiHint": "Only for places of worship or pilgrimage of this religion.",
+   "labels": {
+    "en": "Christian",
+    "ru": "Христианство",
+    "he": "נוצרי",
+    "ar": "مسيحي",
+    "es": "Cristianismo",
+    "pt": "Cristianismo",
+    "fr": "Chrétien",
+    "de": "Christlich",
+    "it": "Cristianesimo",
+    "am": "ክርስቲያናዊ"
+   }
+  },
+  {
+   "key": "muslim",
+   "group": "religion",
+   "sort": 3,
+   "icon": null,
+   "color": null,
+   "aiHint": "Only for places of worship or pilgrimage of this religion.",
+   "labels": {
+    "en": "Muslim",
+    "ru": "Ислам",
+    "he": "מוסלמי",
+    "ar": "إسلامي",
+    "es": "Islam",
+    "pt": "Islã",
+    "fr": "Musulman",
+    "de": "Muslimisch",
+    "it": "Islam",
+    "am": "እስላማዊ"
+   }
+  },
+  {
+   "key": "druze",
+   "group": "religion",
+   "sort": 4,
+   "icon": null,
+   "color": null,
+   "aiHint": "Only for places of worship or pilgrimage of this religion.",
+   "labels": {
+    "en": "Druze",
+    "ru": "Друзы",
+    "he": "דרוזי",
+    "ar": "درزي",
+    "es": "Drusos",
+    "pt": "Drusos",
+    "fr": "Druze",
+    "de": "Drusisch",
+    "it": "Drusi",
+    "am": "ድሩዝ"
+   }
+  },
+  {
+   "key": "bahai",
+   "group": "religion",
+   "sort": 5,
+   "icon": null,
+   "color": null,
+   "aiHint": "Only for places of worship or pilgrimage of this religion.",
+   "labels": {
+    "en": "Baha'i",
+    "ru": "Бахаи",
+    "he": "בהאי",
+    "ar": "بهائي",
+    "es": "Bahaísmo",
+    "pt": "Fé Bahá'í",
+    "fr": "Baha'i",
+    "de": "Bahai",
+    "it": "Fede bahá'í",
+    "am": "ባሃኢ"
+   }
+  },
+  {
+   "key": "samaritan",
+   "group": "religion",
+   "sort": 6,
+   "icon": null,
+   "color": null,
+   "aiHint": "Only for places of worship or pilgrimage of this religion.",
+   "labels": {
+    "en": "Samaritan",
+    "ru": "Самаритяне",
+    "he": "שומרונים",
+    "ar": "سامري",
+    "es": "Samaritano",
+    "pt": "Samaritano",
+    "fr": "Samaritain",
+    "de": "Samaritanisch",
+    "it": "Samaritano",
+    "am": "ሳምራዊ"
+   }
+  },
+  {
+   "key": "circassian",
+   "group": "religion",
+   "sort": 7,
+   "icon": null,
+   "color": null,
+   "aiHint": "Only for places of worship or pilgrimage of this religion.",
+   "labels": {
+    "en": "Circassian",
+    "ru": "Черкесы",
+    "he": "צ׳רקסים",
+    "ar": "شركسي",
+    "es": "Circasiano",
+    "pt": "Circassiano",
+    "fr": "Circassien",
+    "de": "Tscherkessisch",
+    "it": "Circasso",
+    "am": "ቸርከሳዊ"
+   }
+  },
+  {
+   "key": "armenian",
+   "group": "religion",
+   "sort": 8,
+   "icon": null,
+   "color": null,
+   "aiHint": "Only for places of worship or pilgrimage of this religion.",
+   "labels": {
+    "en": "Armenian",
+    "ru": "Армяне",
+    "he": "ארמנים",
+    "ar": "أرمني",
+    "es": "Armenio",
+    "pt": "Armênio",
+    "fr": "Arménien",
+    "de": "Armenisch",
+    "it": "Armeno",
+    "am": "አርመናዊ"
+   }
+  },
+  {
+   "key": "bedouin",
+   "group": "religion",
+   "sort": 9,
+   "icon": null,
+   "color": null,
+   "aiHint": "Only for places of worship or pilgrimage of this religion.",
+   "labels": {
+    "en": "Bedouin",
+    "ru": "Бедуины",
+    "he": "בדואים",
+    "ar": "بدوي",
+    "es": "Beduino",
+    "pt": "Beduíno",
+    "fr": "Bédouin",
+    "de": "Beduinisch",
+    "it": "Beduino",
+    "am": "በደዊ"
+   }
+  },
+  {
+   "key": "secular",
+   "group": "religion",
+   "sort": 10,
+   "icon": null,
+   "color": null,
+   "aiHint": "Only for places of worship or pilgrimage of this religion.",
+   "labels": {
+    "en": "Secular",
+    "ru": "Светское",
+    "he": "חילוני",
+    "ar": "علماني",
+    "es": "Laico",
+    "pt": "Secular",
+    "fr": "Laïque",
+    "de": "Säkular",
+    "it": "Laico",
+    "am": "ዓለማዊ"
+   }
+  },
+  {
+   "key": "unesco",
+   "group": "designation",
+   "sort": 1,
+   "icon": "LuMountainSnow",
+   "color": null,
+   "aiHint": "By what the place is: a UNESCO World Heritage site.",
+   "labels": {
+    "en": "UNESCO",
+    "ru": "ЮНЕСКО",
+    "he": "אתר מורשת עולמית",
+    "ar": "اليونسكو",
+    "es": "UNESCO",
+    "pt": "UNESCO",
+    "fr": "UNESCO",
+    "de": "UNESCO",
+    "it": "UNESCO",
+    "am": "ዩኔስኮ"
+   }
+  },
+  {
+   "key": "photoSpot",
+   "group": "feature",
+   "sort": 1,
+   "icon": null,
+   "color": null,
+   "aiHint": "Known for photography, or a clear visual highlight.",
+   "labels": {
+    "en": "Photo spot",
+    "ru": "Фотоспот",
+    "he": "נקודת צילום",
+    "ar": "مكان للتصوير",
+    "es": "Lugar para fotografiar",
+    "pt": "Local para fotografar",
+    "fr": "Point photo",
+    "de": "Fotomotiv",
+    "it": "Punto fotografico",
+    "am": "ፎቶ ለማንሳት ቦታ"
+   }
+  },
+  {
+   "key": "mushrooms",
+   "group": "feature",
+   "sort": 2,
+   "icon": null,
+   "color": null,
+   "aiHint": null,
+   "labels": {
+    "en": "Mushrooms",
+    "ru": "Грибы",
+    "he": "פטריות",
+    "ar": "فطر",
+    "es": "Setas",
+    "pt": "Cogumelos",
+    "fr": "Champignons",
+    "de": "Pilze",
+    "it": "Funghi",
+    "am": "እንጉዳይ"
+   }
+  }
+ ]
+}
