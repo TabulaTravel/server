@@ -870,7 +870,9 @@ Meilisearch (server #34). До этого далеко.
 Открыто:
 
 1. ~~PostGIS на Railway~~ — выяснено 2026-12-04: стандартный Postgres Railway (образ `postgres-ssl`) PostGIS не содержит.
-   Берём официальный шаблон Railway «PostGIS» (образ `postgis/postgis`, Postgres 18): PostGIS есть, `uuidv7()` есть.
+   Шаблоны PostGIS на Railway — сторонние, поэтому сервис `Postgres` создан 2026-12-04 прямо из официального образа
+   `postgis/postgis:18-3.7` (Postgres 18.7, PostGIS 3.7 — как локально) с томом `/var/lib/postgresql`. Бэкенду прописан
+   `DATABASE_URL` по внутренней сети (`postgres.railway.internal`). PostGIS есть, `uuidv7()` есть.
    `pgvector` в нём нет — понадобится только для векторов в рекомендациях, тогда свой образ на его основе.
    Переход 17 → 18 позже не нужен: сразу 18.
 2. Календарь праздников для часов работы и «открыто сейчас» — server #57.
