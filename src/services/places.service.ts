@@ -185,13 +185,15 @@ export async function getPlaces(filters: PlacesFilter = {}): Promise<Place[]> {
 
   if (filters.tags?.length) {
     const tags = filters.tags;
+    // перебираем теги места (их мало), а не теги из запроса
     places = filters.tagsMatch === 'all'
       ? places.filter(p => tags.every(tag => p.tags.includes(tag)))
-      : places.filter(p => tags.some(tag => p.tags.includes(tag)));
+      : (() => { const want = new Set(tags); return places.filter(p => p.tags.some(tag => want.has(tag))); })();
   }
 
   if (filters.religions?.length) {
-    places = places.filter(p => filters.religions!.some(r => p.religions.includes(r)));
+    const want = new Set(filters.religions);
+    places = places.filter(p => p.religions.some(r => want.has(r)));
   }
 
   if (filters.free) {

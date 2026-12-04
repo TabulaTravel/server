@@ -9,7 +9,10 @@ const DEFAULT_LIMIT = 20;
 const MAX_IDS = 200;
 
 const list = (v: unknown) =>
-  typeof v === 'string' && v.trim() ? v.split(',').map(x => x.trim()).filter(Boolean) : undefined;
+  typeof v === 'string' && v.trim() ? [...new Set(v.split(',').map(x => x.trim()).filter(Boolean))] : undefined;
+
+/** Больше значений в tags= и religions= не бывает: тегов у мест несколько десятков. Без лимита длинный URL жжёт CPU */
+const MAX_FILTER_VALUES = 50;
 
 /** view и lang из query: 400 на неизвестное значение, чтобы опечатка не отдала молча всё */
 function parseShape(query: Request['query']): { view: PlaceView; lang?: Locale } | string {
@@ -29,6 +32,11 @@ function parseFilters(query: Request['query']): PlacesFilter | string {
   const { region, tags, tagsMatch, religions, free, minRating, maxVisitTime, ids, excludeIds, search, near, radiusKm } = query;
 
   if (tagsMatch !== undefined && tagsMatch !== 'all' && tagsMatch !== 'any') return 'tagsMatch must be all or any';
+  const tagList = list(tags);
+  const religionList = list(religions);
+  if ((tagList?.length ?? 0) > MAX_FILTER_VALUES || (religionList?.length ?? 0) > MAX_FILTER_VALUES) {
+    return `tags and religions take at most ${MAX_FILTER_VALUES} values`;
+  }
 
   let nearFilter: PlacesFilter['near'];
   if (near !== undefined || radiusKm !== undefined) {
@@ -42,9 +50,9 @@ function parseFilters(query: Request['query']): PlacesFilter | string {
 
   return {
     region: region as string | undefined,
-    tags: list(tags),
+    tags: tagList,
     tagsMatch: tagsMatch as PlacesFilter['tagsMatch'],
-    religions: list(religions) as PlacesFilter['religions'],
+    religions: religionList as PlacesFilter['religions'],
     free: free === 'true' ? true : undefined,
     minRating: minRating ? Number(minRating) : undefined,
     maxVisitTime: maxVisitTime ? Number(maxVisitTime) : undefined,
