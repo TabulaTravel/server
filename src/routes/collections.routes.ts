@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import * as collectionsController from '../controllers/collections.controller';
-import { authenticate, requireAdmin } from '../middleware/authenticate';
+import { authenticate, optionalAuth, requireAdmin } from '../middleware/authenticate';
 
 const router = Router();
 
@@ -13,8 +13,8 @@ router.get('/all', authenticate, requireAdmin, collectionsController.listAllColl
 // GET /api/collections/my       — коллекции текущего пользователя
 router.get('/my', authenticate, collectionsController.listMyCollections);
 
-// GET /api/collections/:id      — одна коллекция по id (без авторизации)
-router.get('/:id', collectionsController.getCollection);
+// GET /api/collections/:id      — одна коллекция по id: публичная всем, приватная автору и админу
+router.get('/:id', optionalAuth, collectionsController.getCollection);
 
 // POST /api/collections         — создать коллекцию
 router.post('/', authenticate, collectionsController.createCollectionHandler);

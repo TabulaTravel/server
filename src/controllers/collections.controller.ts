@@ -8,6 +8,7 @@ import {
   updateCollection,
   deleteCollection,
 } from '../services/collections.service';
+import { CreateCollectionData } from '../types';
 
 /**
  * GET /api/collections
@@ -55,7 +56,13 @@ export async function listMyCollections(req: Request, res: Response, next: NextF
 export async function getCollection(req: Request, res: Response, next: NextFunction) {
   try {
     const collection = await getCollectionById(req.params.id as string);
-    if (!collection) {
+    // приватную видят только автор и админ, остальным — как будто её нет
+    const canSee = collection && (
+      collection.isPublic === true ||
+      req.user?.role === 'admin' ||
+      (req.user && collection.createdBy === req.user.uid)
+    );
+    if (!collection || !canSee) {
       res.status(404).json({ error: 'Collection not found' });
       return;
     }
@@ -71,8 +78,20 @@ export async function getCollection(req: Request, res: Response, next: NextFunct
  */
 export async function createCollectionHandler(req: Request, res: Response, next: NextFunction) {
   try {
-    const uid = (req as any).user.uid;
-    const collection = await createCollection(req.body, uid);
+    const { uid, role } = req.user!;
+    const body = req.body ?? {};
+    // только поля коллекции, без createdBy/createdAt и прочего из тела.
+    // Публиковать на сайте может только админ: у остальных коллекция всегда приватная
+    const data: CreateCollectionData = {
+      title: body.title,
+      shortDescription: body.shortDescription,
+      longDescription: body.longDescription,
+      coverPhoto: body.coverPhoto,
+      placeIds: Array.isArray(body.placeIds) ? body.placeIds.map(String) : [],
+      isPublic: role === 'admin' && body.isPublic === true,
+    };
+    if (Array.isArray(body.collectionPhotos)) data.collectionPhotos = body.collectionPhotos.map(String);
+    const collection = await createCollection(data, uid);
     res.status(201).json({ data: collection });
   } catch (error) {
     next(error);
