@@ -1,0 +1,10 @@
+# Секреты не должны попасть в образ через COPY . .
+.env
+.env.*
+!.env.example
+*serviceAccount*.json
+*firebase-adminsdk*.json
+
+node_modules
+dist
+.git
