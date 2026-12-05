@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import { userIdOf } from '../middleware/authenticate';
 import * as ratingsService from '../services/ratings.service';
 
 /**
@@ -7,8 +8,8 @@ import * as ratingsService from '../services/ratings.service';
  */
 export async function getMyRatings(req: Request, res: Response, next: NextFunction) {
   try {
-    const uid = req.user!.uid;
-    const ratings = await ratingsService.getMyRatings(uid);
+    const userId = userIdOf(req);
+    const ratings = await ratingsService.getMyRatings(userId);
     res.json({ data: ratings });
   } catch (err) {
     next(err);
@@ -22,7 +23,7 @@ export async function getMyRatings(req: Request, res: Response, next: NextFuncti
  */
 export async function submit(req: Request, res: Response, next: NextFunction) {
   try {
-    const uid = req.user!.uid;
+    const userId = userIdOf(req);
     const { placeId, rating } = req.body;
 
     if (!placeId || typeof rating !== 'number' || rating < 1 || rating > 10) {
@@ -30,7 +31,7 @@ export async function submit(req: Request, res: Response, next: NextFunction) {
       return;
     }
 
-    await ratingsService.submitRating(uid, placeId, rating);
+    await ratingsService.submitRating(userId, placeId, rating);
     res.json({ message: 'Rating saved' });
   } catch (err) {
     next(err);
@@ -43,10 +44,10 @@ export async function submit(req: Request, res: Response, next: NextFunction) {
  */
 export async function remove(req: Request<{ placeId: string }>, res: Response, next: NextFunction) {
   try {
-    const uid = req.user!.uid;
+    const userId = userIdOf(req);
     const { placeId } = req.params;
 
-    await ratingsService.deleteRating(uid, placeId);
+    await ratingsService.deleteRating(userId, placeId);
     res.json({ message: 'Rating deleted' });
   } catch (err) {
     next(err);

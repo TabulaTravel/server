@@ -6,7 +6,13 @@
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
     "build": "tsc",
-    "start": "node dist/index.js"
+    "start": "node dist/index.js",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx src/db/migrate.ts",
+    "db:seed": "tsx src/db/seed.ts",
+    "db:selftest": "tsx src/db/selftest.ts",
+    "db:export": "tsx src/db/import/export-firestore.ts",
+    "db:import": "tsx src/db/import/import-firestore.ts"
   },
   "keywords": [],
   "author": "",
@@ -16,11 +22,13 @@
     "compression": "^1.8.1",
     "cors": "^2.8.6",
     "dotenv": "^17.4.1",
+    "drizzle-orm": "^0.45.4",
+    "drizzle-zod": "^0.8.3",
     "express": "^5.2.1",
     "express-rate-limit": "^7.5.1",
     "firebase-admin": "^13.7.0",
     "helmet": "^8.3.0",
-    "redis": "^4.7.0",
+    "postgres": "3.4",
     "typescript": "^6.0.2",
     "zod": "^4.6.7"
   },
@@ -29,6 +37,8 @@
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/node": "^25.5.2",
-    "ts-node-dev": "^2.0.0"
+    "drizzle-kit": "^0.31.11",
+    "ts-node-dev": "^2.0.0",
+    "tsx": "^4.23.15"
   }
 }

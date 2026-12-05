@@ -1,338 +1,177 @@
-import { db } from '../config/firebase';
-import { Locale, LocalizedText, MapPoint, Place, PlaceCard, PlacesFilter, PlaceTag, PlaceView } from '../types';
-import { redisClient } from '../config/redis';
-import { toLegacySlug, toSlug } from '../utils/slug';
-import { distanceKm, normalizeToLngLat } from '../utils/geo';
+// Места из Postgres. Ответы — в прежнем формате Place (db/legacy), фильтры и сортировка — в SQL.
+// Публичное чтение идёт через public_places: черновик, скрытое и места забаненного автора не попадают в выдачу
+import type { Fragment } from 'postgres';
+import { sql } from '../db/client';
+import { loadLegacyPlace, loadLegacyPlaces, Shape } from '../db/legacy/read';
+import { legacyRegionPaths } from '../db/legacy/regions';
+import { newPlaceId, PlaceWriteError, writeLegacyPlace } from '../db/legacy/write';
+import { MapPoint, Place, PlacesFilter } from '../types';
 
-const CACHE_KEY = 'places:all';
-const CACHE_TTL = 60 * 60 * 24; // 24 часа
-/** Версия списка мест: меняется при любой правке. Процессы сверяют её и перечитывают список только при смене */
-const VERSION_KEY = 'places:version';
-/** Как часто процесс сверяет версию с Redis. Свои правки процесс видит сразу, чужие — не позже чем через это время */
-const VERSION_CHECK_MS = 2000;
+export { PlaceWriteError };
 
-/**
- * Нормализует документ из Firestore в тип Place.
- * Поддерживает старый формат (parameters: {hiking: true})
- * и новый (tags: ['hiking']).
- */
-function normalizePlace(id: string, data: FirebaseFirestore.DocumentData): Place {
-  let tags: string[] = data.tags ?? [];
-  if (tags.length === 0 && data.parameters && typeof data.parameters === 'object') {
-    tags = Object.entries(data.parameters)
-      .filter(([, v]) => v === true)
-      .map(([k]) => k);
-  }
-  return {
-    ...data,
-    id,
-    slug: toSlug(data.placeName?.en ?? ''),
-    tags,
-    religions: data.religions ?? [],
-  } as Place;
-}
-
-/**
- * Список мест в памяти процесса: разбирается из Redis один раз на версию, а не на каждый запрос.
- * Массив и объекты общие для всех запросов — только читать (filter/map/копии), никогда не менять на месте.
- */
-interface PlacesMemory {
-  version: string;
-  places: Place[];
-  byId: Map<string, Place>;
-  bySlug: Map<string, Place>;
-}
-
-let memory: PlacesMemory | null = null;
-let checkedAt = 0;
-let loading: Promise<PlacesMemory> | null = null;
-
-/** Текст для поиска (название и краткое описание на всех языках + регион) в нижнем регистре — считается один раз на объект */
-const searchTextCache = new WeakMap<Place, string>();
-function searchText(p: Place): string {
-  let text = searchTextCache.get(p);
-  if (text === undefined) {
-    const all = (t?: LocalizedText) => Object.values(t ?? {}).map(v => String(v)).join('\n');
-    text = [all(p.placeName), all(p.shortDescription), p.region ?? ''].join('\n').toLowerCase();
-    searchTextCache.set(p, text);
-  }
-  return text;
-}
-
-function buildMemory(version: string, places: Place[]): PlacesMemory {
-  // slug не хранится в кэше, записанном до его появления
-  const withSlug = places.map(p => (p.slug ? p : { ...p, slug: toSlug(p.placeName?.en ?? '') }));
-  return {
-    version,
-    places: withSlug,
-    byId: new Map(withSlug.map(p => [p.id, p])),
-    bySlug: new Map(withSlug.map(p => [p.slug, p])),
-  };
-}
-
-const newVersion = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-
-/** Текущая версия из Redis; если её ещё нет (первый запуск) — создаём */
-async function readVersion(): Promise<string> {
-  const version = await redisClient.get(VERSION_KEY);
-  if (version) return version;
-  const created = newVersion();
-  await redisClient.set(VERSION_KEY, created, { NX: true });
-  return (await redisClient.get(VERSION_KEY)) ?? created;
-}
-
-async function loadMemory(version: string): Promise<PlacesMemory> {
-  const cached = await redisClient.get(CACHE_KEY);
-  if (cached) return buildMemory(version, JSON.parse(cached) as Place[]);
-
-  // Cache miss — читаем из Firestore и кладём в Redis для остальных процессов
-  const snapshot = await db.collection('places').get();
-  const places = snapshot.docs.map((doc) => normalizePlace(doc.id, doc.data()));
-  await redisClient.setEx(CACHE_KEY, CACHE_TTL, JSON.stringify(places));
-  return buildMemory(version, places);
-}
-
-async function getMemory(): Promise<PlacesMemory> {
-  if (memory && Date.now() - checkedAt < VERSION_CHECK_MS) return memory;
-  const version = await readVersion();
-  checkedAt = Date.now();
-  if (memory && memory.version === version) return memory;
-  // одновременные запросы ждут одну загрузку, а не грузят каждый свою
-  if (!loading) {
-    loading = loadMemory(version)
-      .then((m) => { memory = m; return m; })
-      .finally(() => { loading = null; });
-  }
-  return loading;
-}
-
-/** Все места. Общий массив из памяти — не менять */
-export async function getAllPlaces(): Promise<Place[]> {
-  return (await getMemory()).places;
-}
-
-/**
- * Сохранить новый список: в Redis (для других процессов), новая версия, сразу в память этого процесса.
- * Redis-кэш не перечитывается: список берётся из памяти, поэтому правка не тянет мегабайты из Redis.
- */
-async function savePlaces(places: Place[]): Promise<void> {
-  const version = newVersion();
-  await redisClient.setEx(CACHE_KEY, CACHE_TTL, JSON.stringify(places));
-  await redisClient.set(VERSION_KEY, version);
-  memory = buildMemory(version, places);
-  checkedAt = Date.now();
-}
-
-/** Полный сброс: следующий запрос перечитает места из Firestore */
-export async function invalidatePlacesCache(): Promise<void> {
-  await redisClient.del(CACHE_KEY);
-  await redisClient.set(VERSION_KEY, newVersion());
-  memory = null;
-}
-
-/** Записи в кэш идут по очереди: иначе две одновременные оценки взяли бы один и тот же список и вторая затёрла бы первую */
-let writeQueue: Promise<unknown> = Promise.resolve();
-
-/** Заменить одно место в кэше новым объектом (не меняя старый — его могут читать другие запросы) */
-function replaceInCache(placeId: string, next: (old: Place) => Place): Promise<void> {
-  const run = writeQueue.then(async () => {
-    const { places, byId } = await getMemory();
-    const old = byId.get(placeId);
-    if (!old) return;
-    const updated = next(old);
-    await savePlaces(places.map((p) => (p.id === placeId ? updated : p)));
-  });
-  writeQueue = run.catch(() => {}); // ошибка одной записи не блокирует следующие
-  return run;
-}
-
-/**
- * Точечно обновляет одно место в кэше без полного сброса.
- * Используется после изменения рейтинга — не инвалидирует весь кэш.
- */
-export async function updatePlaceInCache(
-  placeId: string,
-  fields: Partial<Pick<Place, 'averageRating' | 'ratingsCount' | 'ratingsSum'>>,
-): Promise<void> {
-  await replaceInCache(placeId, (old) => ({ ...old, ...fields }));
-}
-
-/** Все теги, которые встречаются у мест — подсказки в редакторе тегов */
-export async function getAllTags(): Promise<string[]> {
-  const set = new Set<string>();
-  for (const p of await getAllPlaces()) for (const tag of p.tags ?? []) set.add(tag);
-  return [...set].sort();
-}
-
-/** Сортировка списка: rating — лучшие по оценке (только оценённые), popular — больше всего оценок */
+/** rating — лучшие по оценке (только оценённые), popular — больше всего оценок */
 export type PlacesSort = 'rating' | 'popular';
 
-export function sortPlaces(places: Place[], sort: PlacesSort): Place[] {
-  if (sort === 'rating') {
-    return places
-      .filter(p => typeof p.averageRating === 'number' && (p.ratingsCount ?? 0) > 0)
-      .sort((a, b) => (b.averageRating ?? 0) - (a.averageRating ?? 0) || (b.ratingsCount ?? 0) - (a.ratingsCount ?? 0));
-  }
-  return [...places].sort((a, b) => (b.ratingsCount ?? 0) - (a.ratingsCount ?? 0));
+/** Средняя как в ответе (округление до десятых): фильтр minRating сравнивает с тем, что видит пользователь */
+const AVG = sql`round(p.rating_sum::numeric / nullif(p.rating_count, 0), 1)`;
+
+const and = (parts: Fragment[]) => parts.reduce((acc, part) => sql`${acc} and ${part}`, sql`true`);
+
+/** Шаблон ILIKE: % и _ из запроса ищутся как обычные символы */
+const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+
+/** region= — старая строка ('Northern Israel') или slug области ('north', 'golan') → пути областей */
+async function regionPaths(region: string): Promise<string[]> {
+  const legacy = legacyRegionPaths(region);
+  if (legacy) return legacy;
+  const rows = await sql<{ path: string }[]>`select path from areas where slug = ${region}`;
+  return rows.map((r) => r.path);
 }
-
-export async function getPlaces(filters: PlacesFilter = {}): Promise<Place[]> {
-  let places = await getAllPlaces();
-
-  if (filters.region) {
-    places = places.filter(p => p.region === filters.region);
-  }
-
-  if (filters.tags?.length) {
-    const tags = filters.tags;
-    // перебираем теги места (их мало), а не теги из запроса
-    places = filters.tagsMatch === 'all'
-      ? places.filter(p => tags.every(tag => p.tags.includes(tag)))
-      : (() => { const want = new Set(tags); return places.filter(p => p.tags.some(tag => want.has(tag))); })();
-  }
-
-  if (filters.religions?.length) {
-    const want = new Set(filters.religions);
-    places = places.filter(p => p.religions.some(r => want.has(r)));
-  }
-
-  if (filters.free) {
-    places = places.filter(p =>
-      p.tags.includes('free') ||
-      p.ticketPrice?.adult === null ||
-      p.ticketPrice?.adult === '0'
-    );
-  }
-
-  if (filters.minRating !== undefined) {
-    places = places.filter(p => (p.averageRating ?? 0) >= filters.minRating!);
-  }
-
-  if (filters.maxVisitTime !== undefined) {
-    places = places.filter(p => p.minVisitTime <= filters.maxVisitTime!);
-  }
-
-  if (filters.search?.trim()) {
-    const q = filters.search.trim().toLowerCase();
-    places = places.filter(p => searchText(p).includes(q));
-  }
-
-  if (filters.excludeIds?.length) {
-    const exclude = new Set(filters.excludeIds);
-    places = places.filter(p => !exclude.has(p.id));
-  }
-
-  if (filters.near) {
-    const { lat, lng, radiusKm } = filters.near;
-    places = places.filter(p => {
-      const lngLat = normalizeToLngLat(p.coordinates);
-      return !!lngLat && distanceKm(lat, lng, lngLat[1], lngLat[0]) <= radiusKm;
-    });
-  }
-
-  if (filters.ids) {
-    const byId = new Map(places.map(p => [p.id, p]));
-    places = filters.ids.map(id => byId.get(id)).filter((p): p is Place => !!p);
-  }
-
-  return places;
-}
-
-/** Точки для карты: только id, координаты [lng, lat] и теги (размер точки фронт считает по тегам). Места с битыми координатами пропускаем. */
-export function toMapPoints(places: Place[]): MapPoint[] {
-  const points: MapPoint[] = [];
-  for (const p of places) {
-    const lngLat = normalizeToLngLat(p.coordinates);
-    if (lngLat) points.push({ id: p.id, lngLat, tags: p.tags });
-  }
-  return points;
-}
-
-/** Место из кэша (тот же источник, что у списка); null — такого id нет */
-export async function getCachedPlaceById(id: string): Promise<Place | null> {
-  return (await getMemory()).byId.get(id) ?? null;
-}
-
-const LOCALIZED_FIELDS = ['placeName', 'shortDescription', 'extendedDescription'] as const;
 
 /**
- * Готовит место к ответу: card убирает extendedDescription,
- * lang оставляет в текстах только этот язык и en (запасной, его показывает фронт без перевода).
+ * Условие where по фильтрам; p — public_places, a — область места.
+ * Фрагмент postgres.js — thenable: из async-функции его отдаём в обёртке, иначе await выполнит его как запрос
  */
-export function shapePlace(place: Place, view: PlaceView, lang?: Locale): Place | PlaceCard {
-  const out: Record<string, unknown> = { ...place };
-  if (view === 'card') delete out.extendedDescription;
-  if (lang) {
-    for (const field of LOCALIZED_FIELDS) {
-      const text = place[field];
-      if (field in out && text) {
-        out[field] = { en: text.en, ...(text[lang] !== undefined ? { [lang]: text[lang] } : {}) };
+async function whereOf(f: PlacesFilter): Promise<{ where: Fragment }> {
+  const parts: Fragment[] = [];
+
+  if (f.region) {
+    const paths = await regionPaths(f.region);
+    if (!paths.length) return { where: sql`false` };
+    const prefixes = paths.map((p) => `${p}/%`);
+    parts.push(sql`(a.path = any(${paths}) or a.path like any(${prefixes}))`);
+  }
+
+  if (f.tags?.length) {
+    // free — не тег в базе, а admission
+    const wantFree = f.tags.includes('free');
+    const rest = f.tags.filter((t) => t !== 'free');
+    const free = sql`p.admission = 'free'`;
+    if (f.tagsMatch === 'all') {
+      if (rest.length) {
+        parts.push(sql`(select count(*) from place_tags t where t.place_id = p.id and t.tag_key = any(${rest})) = ${rest.length}`);
       }
+      if (wantFree) parts.push(free);
+    } else {
+      const anyTag = sql`exists (select 1 from place_tags t where t.place_id = p.id and t.tag_key = any(${rest}))`;
+      parts.push(wantFree ? sql`(${anyTag} or ${free})` : anyTag);
     }
   }
-  return out as unknown as Place | PlaceCard;
+
+  if (f.religions?.length) {
+    parts.push(sql`exists (select 1 from place_tags t where t.place_id = p.id and t.tag_key = any(${f.religions}))`);
+  }
+  if (f.free) parts.push(sql`p.admission = 'free'`);
+  if (f.minRating !== undefined) parts.push(sql`coalesce(${AVG}, 0) >= ${f.minRating}`);
+  if (f.maxVisitTime !== undefined) parts.push(sql`coalesce(p.min_visit_minutes, 0) <= ${f.maxVisitTime}`);
+
+  const q = f.search?.trim();
+  if (q) {
+    const pattern = likePattern(q);
+    // Название и краткий текст на любом языке или название области места и её родителей (кроме страны)
+    parts.push(sql`(
+      exists (select 1 from place_translations tr where tr.place_id = p.id
+        and (tr.name ilike ${pattern} or tr.short_description ilike ${pattern}))
+      or exists (select 1 from areas up join area_translations atr on atr.area_id = up.id
+        where up.kind <> 'country' and (a.path = up.path or a.path like up.path || '/%') and atr.name ilike ${pattern})
+    )`);
+  }
+
+  if (f.excludeIds?.length) parts.push(sql`p.id <> all(${f.excludeIds})`);
+  if (f.ids) parts.push(sql`p.id = any(${f.ids})`);
+  if (f.near) {
+    const { lat, lng, radiusKm } = f.near;
+    parts.push(sql`ST_DWithin(p.location, ST_SetSRID(ST_MakePoint(${lng}, ${lat}), 4326)::geography, ${radiusKm * 1000})`);
+  }
+  return { where: and(parts) };
 }
 
-/** Место по slug. Старый формат slug тоже находит: фронт сам редиректит на канонический адрес. */
-export async function getPlaceBySlug(slug: string): Promise<Place | null> {
+function orderOf(f: PlacesFilter, sort?: PlacesSort): Fragment {
+  // По умолчанию — порядок id, как отдавал Firestore
+  const byId = sql`p.id collate "C"`;
+  if (sort === 'rating') return sql`${AVG} desc, p.rating_count desc, ${byId}`;
+  if (sort === 'popular') return sql`p.rating_count desc, ${byId}`;
+  if (f.ids) return sql`array_position(${f.ids}::text[], p.id)`;
+  return byId;
+}
+
+/** id мест по фильтрам в порядке выдачи. Мест сотни-тысячи: список id лёгкий, тексты грузятся только для страницы */
+export async function findPlaceIds(filters: PlacesFilter = {}, sort?: PlacesSort): Promise<string[]> {
+  const { where } = await whereOf(filters);
+  const rated = sort === 'rating' ? sql`and p.rating_count > 0` : sql``;
+  const rows = await sql<{ id: string }[]>`
+    select p.id from public_places p left join areas a on a.id = p.area_id
+    where ${where} ${rated}
+    order by ${orderOf(filters, sort)}`;
+  return rows.map((r) => r.id);
+}
+
+/** Места по id в прежнем формате и в порядке ids */
+export const loadPlaces = (ids: string[], shape: Shape) => loadLegacyPlaces(ids, shape);
+
+/** Точки для карты: id, [lng, lat] и теги (по ним фронт выбирает цвет и размер точки) */
+export async function getMapPoints(filters: PlacesFilter = {}): Promise<MapPoint[]> {
+  const { where } = await whereOf(filters);
+  const rows = await sql<{ id: string; lng: number; lat: number; tags: string[] }[]>`
+    select p.id, ST_X(p.location::geometry) lng, ST_Y(p.location::geometry) lat,
+      array(select t.tag_key from place_tags t join tags g on g.key = t.tag_key
+            where t.place_id = p.id and g.group_key <> 'religion' order by g.group_key, g.sort)
+        || case when p.admission = 'free' then array['free'] else array[]::text[] end tags
+    from public_places p left join areas a on a.id = p.area_id
+    where ${where}
+    order by ${orderOf(filters)}`;
+  return rows.map((r) => ({ id: r.id, lngLat: [r.lng, r.lat], tags: r.tags }));
+}
+
+/** Теги, которые можно поставить месту (подсказки в редакторе): справочник без религий и free */
+export async function getAllTags(): Promise<string[]> {
+  const rows = await sql<{ key: string }[]>`select key from tags where group_key <> 'religion' order by key`;
+  return [...rows.map((r) => r.key), 'free'].sort();
+}
+
+/** id, slug и updatedAt опубликованных мест — для generateStaticParams и sitemap */
+export async function getPlaceSlugs(): Promise<{ id: string; slug: string; updatedAt: string }[]> {
+  const rows = await sql<{ id: string; slug: string; updatedAt: string }[]>`
+    select id, slug, to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') "updatedAt"
+    from public_places order by id collate "C"`;
+  return [...rows];
+}
+
+/** Место по slug; старый slug (после переименования или пробелы → дефисы) тоже находит — фронт редиректит на place.slug */
+export async function getPlaceBySlug(slug: string, shape: Shape): Promise<Place | null> {
   const s = slug.toLowerCase();
-  const { places, bySlug } = await getMemory();
-  return bySlug.get(s) ?? places.find(p => toLegacySlug(p.placeName?.en ?? '') === s) ?? null;
+  const [row] = await sql<{ id: string }[]>`
+    select p.id from public_places p where p.slug = ${s}
+    union all
+    select h.place_id from place_slug_history h join public_places p on p.id = h.place_id where h.old_slug = ${s}
+    limit 1`;
+  return row ? loadLegacyPlace(row.id, shape) : null;
 }
 
-/** id и slug всех мест — для generateStaticParams и sitemap */
-export async function getPlaceSlugs(): Promise<{ id: string; slug: string; updatedAt?: string }[]> {
-  const places = await getAllPlaces();
-  return places.map(p => {
-    const updatedAt = (p as Place & { updatedAt?: string }).updatedAt;
-    return { id: p.id, slug: p.slug, ...(updatedAt ? { updatedAt } : {}) };
-  });
+/** Опубликованное место по id; null — нет или скрыто */
+export async function getPlaceById(id: string, shape: Shape = { view: 'full' }): Promise<Place | null> {
+  const [row] = await sql`select 1 from public_places where id = ${id}`;
+  return row ? loadLegacyPlace(id, shape) : null;
 }
 
-export async function getPlaceById(id: string): Promise<Place | null> {
-  const docRef = await db.collection('places').doc(id).get();
-  if (!docRef.exists) return null;
-  return normalizePlace(docRef.id, docRef.data()!);
+/** Создать место (админка). Ошибка во входе — PlaceWriteError */
+export async function createPlace(fields: Record<string, unknown>): Promise<Place> {
+  const id = newPlaceId();
+  await sql.begin((tx) => writeLegacyPlace(tx, id, fields, { create: true }));
+  return (await loadLegacyPlace(id))!;
 }
 
-/**
- * Создать новое место + сбросить полный кэш.
- */
-export async function createPlace(input: Omit<Place, 'id' | 'slug'> & { slug?: string }): Promise<Place> {
-  const { slug: _slug, ...data } = input; // slug считается из названия, в базу не пишем
-  const docRef = await db.collection('places').add(data);
-  const place = normalizePlace(docRef.id, data as FirebaseFirestore.DocumentData);
-  await invalidatePlacesCache(); // полный сброс — новый список будет запрошен при след запросе
-  return place;
+/** Изменить поля места (админка). Нет места — PlaceWriteError 404 */
+export async function updatePlace(id: string, fields: Record<string, unknown>): Promise<Place> {
+  await sql.begin((tx) => writeLegacyPlace(tx, id, fields, { create: false }));
+  return (await loadLegacyPlace(id))!;
 }
 
 /**
- * Обновить произвольные поля места + точечно заменить его в кэше.
- */
-export async function updatePlace(
-  id: string,
-  fields: Partial<Record<string, any>>
-): Promise<Place> {
-  const { slug: _slug, ...rest } = fields; // slug считается из названия, в базу не пишем
-  await db.collection('places').doc(id).update(rest);
-  const updated = await db.collection('places').doc(id).get();
-  const place = normalizePlace(id, updated.data()!);
-
-  // Точечно заменяем место в кэше (память, Redis, новая версия)
-  await replaceInCache(id, () => place);
-
-  return place;
-}
-
-/**
- * Удалить место + сбросить полный кэш. Возвращает false, если места нет.
+ * Убрать место из выдачи. Строка остаётся скрытой: оценки и посещения нужны рекомендациям,
+ * а адрес страницы не займёт другое место по ошибке. false — места нет
  */
 export async function deletePlace(id: string): Promise<boolean> {
-  const docRef = db.collection('places').doc(id);
-  const doc = await docRef.get();
-  if (!doc.exists) return false;
-
-  await docRef.delete();
-  await invalidatePlacesCache();
-  return true;
+  const rows = await sql`update places set status = 'hidden' where id = ${id} and status <> 'hidden' returning id`;
+  return rows.length > 0;
 }

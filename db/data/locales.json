@@ -1,0 +1,62 @@
+[
+ {
+  "code": "en",
+  "name": "English",
+  "isRequired": true,
+  "sort": 1
+ },
+ {
+  "code": "ru",
+  "name": "Русский",
+  "isRequired": true,
+  "sort": 2
+ },
+ {
+  "code": "he",
+  "name": "עברית",
+  "isRequired": true,
+  "sort": 3
+ },
+ {
+  "code": "ar",
+  "name": "العربية",
+  "isRequired": true,
+  "sort": 4
+ },
+ {
+  "code": "es",
+  "name": "Español",
+  "isRequired": true,
+  "sort": 5
+ },
+ {
+  "code": "pt",
+  "name": "Português",
+  "isRequired": true,
+  "sort": 6
+ },
+ {
+  "code": "fr",
+  "name": "Français",
+  "isRequired": true,
+  "sort": 7
+ },
+ {
+  "code": "de",
+  "name": "Deutsch",
+  "isRequired": true,
+  "sort": 8
+ },
+ {
+  "code": "it",
+  "name": "Italiano",
+  "isRequired": true,
+  "sort": 9
+ },
+ {
+  "code": "am",
+  "name": "አማርኛ",
+  "isRequired": true,
+  "sort": 10
+ }
+]

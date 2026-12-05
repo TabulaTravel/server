@@ -1,0 +1,1 @@
+ALTER TABLE "place_media" ADD COLUMN "caption" text;

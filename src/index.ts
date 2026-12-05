@@ -1,5 +1,5 @@
 import app from './app';
-import { connectRedis } from './config/redis';
+import { sql } from './db/client';
 
 process.on('unhandledRejection', (reason) => {
   console.error('❌ Unhandled Rejection:', reason);
@@ -12,7 +12,9 @@ process.on('uncaughtException', (err) => {
 const PORT = Number(process.env.PORT) || 8080;
 
 async function start() {
-  await connectRedis();
+  // База недоступна — падаем сразу, а не на первом запросе
+  await sql`select 1`;
+  console.log('✅ Postgres connected');
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`🚀 Server running on http://localhost:${PORT}`);

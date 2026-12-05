@@ -1,14 +1,16 @@
+// Профиль пользователя из Postgres в прежнем формате User. Роль — из user_roles, премиум — действующая подписка,
+// wishlist — избранное (favorites). Почта только из токена (её пишет authenticate при входе)
 import type { Locale } from '../types';
-import { db } from '../config/firebase';
+import { sql } from '../db/client';
+import { forgetAccount } from '../middleware/authenticate';
 import { User } from '../types';
-
-const USERS_COLLECTION = 'Users';
 
 export interface CreateUserData {
   userID: string;
   name: string | null;
   surname: string | null;
   email: string;
+  emailVerified: boolean;
   profilePicture: string | null;
   language?: Locale;
   colorTheme?: 'light' | 'dark';
@@ -22,119 +24,73 @@ export interface UpdateUserData {
   colorTheme?: 'light' | 'dark';
 }
 
+interface UserRow {
+  firebase_uid: string; first_name: string | null; last_name: string | null; email: string | null;
+  avatar_url: string | null; locale: Locale; color_theme: 'light' | 'dark'; created_at: string;
+  admin: boolean; premium: boolean; wishlist: string[];
+}
+
+const toUser = (r: UserRow): User => ({
+  userID: r.firebase_uid,
+  name: r.first_name,
+  surname: r.last_name,
+  email: r.email ?? '',
+  premiumStatus: r.premium,
+  profilePicture: r.avatar_url,
+  joinDate: r.created_at,
+  plans: [],
+  wishlist: r.wishlist,
+  role: r.admin ? 'admin' : 'user',
+  language: r.locale,
+  colorTheme: r.color_theme,
+});
+
+/** Профиль по Firebase uid; удалённые не находятся */
+export async function getUserById(uid: string): Promise<User | null> {
+  const [row] = await sql<UserRow[]>`
+    select u.firebase_uid, u.first_name, u.last_name, u.email, u.avatar_url, u.locale, u.color_theme,
+      to_char(u.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') created_at,
+      exists (select 1 from user_roles r where r.user_id = u.id and r.role = 'admin') admin,
+      exists (select 1 from subscriptions s where s.user_id = u.id
+        and s.starts_at <= now() and now() < coalesce(s.ends_at, 'infinity')) premium,
+      array(select f.place_id from favorites f where f.user_id = u.id order by f.created_at) wishlist
+    from users u where u.firebase_uid = ${uid} and u.status <> 'deleted'`;
+  return row ? toUser(row) : null;
+}
+
 /**
- * Upsert пользователя — создаёт профиль если не существует, не перезаписывает если уже есть.
+ * Создаёт профиль, если его нет; существующий не перезаписывает (как раньше).
+ * Бан не обходится повторной регистрацией: строка с этим uid уже есть
  */
 export async function createUserIfNotExists(data: CreateUserData): Promise<User> {
-  const userRef = db.collection(USERS_COLLECTION).doc(data.userID);
-  const userDoc = await userRef.get();
-
-  if (!userDoc.exists) {
-    const newUser = {
-      userID: data.userID,
-      name: data.name,
-      surname: data.surname,
-      email: data.email,
-      premiumStatus: false,
-      profilePicture: data.profilePicture,
-      joinDate: new Date(),
-      ratings: [],  // храним в Firestore для транзакций
-      plans: [],    // legacy — оставляем пустым для совместимости
-      wishlist: [], // ← вишлист (сердечко)
-      role: 'user',
-      language: data.language ?? 'en',
-      colorTheme: data.colorTheme ?? 'light',
-    };
-    await userRef.set(newUser);
-    // Возвращаем только поля профиля (без ratings — они в Firestore для транзакций)
-    const { ratings: _r, ...profile } = newUser;
-    return profile as unknown as User;
-  }
-
-  const d = userDoc.data()!;
-  return {
-    userID: data.userID,
-    name: d.name ?? null,
-    surname: d.surname ?? null,
-    email: d.email ?? '',
-    premiumStatus: d.premiumStatus ?? false,
-    profilePicture: d.profilePicture ?? null,
-    joinDate: d.joinDate,
-    plans: d.plans ?? [],
-    wishlist: d.wishlist ?? [],
-    role: d.role ?? 'user',
-    language: d.language ?? 'en',
-    colorTheme: d.colorTheme ?? 'light',
-  } as User;
+  await sql`
+    insert into users ${sql({
+      firebase_uid: data.userID,
+      email: data.email || null,
+      email_verified: data.emailVerified,
+      first_name: data.name,
+      last_name: data.surname,
+      avatar_url: data.profilePicture,
+      locale: data.language ?? 'en',
+      color_theme: data.colorTheme ?? 'light',
+      last_seen_at: new Date().toISOString(), // строкой: drizzle отключает сериализацию Date в общем клиенте
+    })}
+    on conflict (firebase_uid) do nothing`;
+  forgetAccount(data.userID);
+  return (await getUserById(data.userID))!;
 }
 
-/**
- * Получить профиль пользователя по uid.
- */
-export async function getUserById(uid: string): Promise<User | null> {
-  const userRef = db.collection(USERS_COLLECTION).doc(uid);
-  const userDoc = await userRef.get();
-
-  if (!userDoc.exists) {
-    return null;
+/** Обновить разрешённые поля профиля; null — профиля нет */
+export async function updateUser(uid: string, data: UpdateUserData): Promise<User | null> {
+  const columns: Record<string, unknown> = {};
+  // undefined — поле не прислали
+  if (data.name !== undefined) columns.first_name = data.name;
+  if (data.surname !== undefined) columns.last_name = data.surname;
+  if (data.profilePicture !== undefined) columns.avatar_url = data.profilePicture;
+  if (data.language !== undefined) columns.locale = data.language;
+  if (data.colorTheme !== undefined) columns.color_theme = data.colorTheme;
+  if (Object.keys(columns).length) {
+    await sql`update users set ${sql(columns)} where firebase_uid = ${uid} and status <> 'deleted'`;
   }
-
-  const d = userDoc.data()!;
-  return {
-    userID: uid,
-    name: d.name ?? null,
-    surname: d.surname ?? null,
-    email: d.email ?? '',
-    premiumStatus: d.premiumStatus ?? false,
-    profilePicture: d.profilePicture ?? null,
-    joinDate: d.joinDate,
-    plans: d.plans ?? [],
-    wishlist: d.wishlist ?? [],
-    role: d.role ?? 'user',
-    language: d.language ?? 'en',
-    colorTheme: d.colorTheme ?? 'light',
-  } as User;
-}
-
-/**
- * Обновить разрешённые поля профиля.
- */
-export async function updateUser(uid: string, data: UpdateUserData): Promise<User> {
-  const userRef = db.collection(USERS_COLLECTION).doc(uid);
-
-  // Разрешаем обновлять только безопасные поля
-  const allowed: (keyof UpdateUserData)[] = [
-    'name',
-    'surname',
-    'profilePicture',
-    'language',
-    'colorTheme',
-  ];
-
-  const safeData: Partial<UpdateUserData> = {};
-  for (const key of allowed) {
-    // undefined — поле не прислали; Firestore на undefined падает
-    if (data[key] !== undefined) {
-      (safeData as any)[key] = data[key];
-    }
-  }
-
-  if (Object.keys(safeData).length > 0) await userRef.update(safeData);
-
-  const updated = await userRef.get();
-  const d = updated.data()!;
-  return {
-    userID: uid,
-    name: d.name ?? null,
-    surname: d.surname ?? null,
-    email: d.email ?? '',
-    premiumStatus: d.premiumStatus ?? false,
-    profilePicture: d.profilePicture ?? null,
-    joinDate: d.joinDate,
-    plans: d.plans ?? [],
-    wishlist: d.wishlist ?? [],
-    role: d.role ?? 'user',
-    language: d.language ?? 'en',
-    colorTheme: d.colorTheme ?? 'light',
-  } as User;
+  return getUserById(uid);
 }
