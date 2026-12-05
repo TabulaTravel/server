@@ -62,9 +62,20 @@ async function main() {
       const profiles = new Map((dump.Users ?? []).map((u) => [u.id as string, u]));
       const uids = [...new Set([...auth.keys(), ...profiles.keys()])];
       const userId = new Map<string, string>();
+      /** Аккаунт удалён в Firebase Auth, а оценки в профиле остались: оценки не удаляем, пользователь — обезличенный (раздел 5b) */
+      const deletedUids = new Set<string>();
+      let emptyOrphans = 0;
       for (const uid of uids) {
         const a = auth.get(uid), p = profiles.get(uid) ?? {};
-        if (!a) { note(`пользователь ${uid}`, ['профиль есть, аккаунта в Firebase Auth нет — не перенесён']); continue; }
+        if (!a) {
+          if (!(Array.isArray(p.ratings) && p.ratings.length)) { emptyOrphans++; continue; }
+          const [row] = await tx.insert(users).values({
+            firebaseUid: null, status: 'deleted', createdAt: date(p.joinDate) ?? new Date(),
+          }).returning({ id: users.id });
+          userId.set(uid, row.id);
+          deletedUids.add(uid);
+          continue;
+        }
         const lang = LOCALES.includes(p.language) ? p.language : 'en';
         const [row] = await tx.insert(users).values({
           firebaseUid: uid,
@@ -87,7 +98,8 @@ async function main() {
           await tx.insert(subscriptions).values({ userId: row.id, plan: 'premium', source: 'manual', startsAt: date(p.joinDate) ?? new Date() });
         }
       }
-      stats.push(`пользователи: ${userId.size} (админов ${[...auth.values()].filter((a) => a.customClaims?.role === 'admin').length})`);
+      stats.push(`пользователи: ${userId.size - deletedUids.size} (админов ${[...auth.values()].filter((a) => a.customClaims?.role === 'admin').length}); `
+        + `удалённых с оценками: ${deletedUids.size} — обезличены, оценки сохранены; пустых профилей без аккаунта пропущено: ${emptyOrphans}`);
 
       // ── Кандидаты пайплайна: tier для мест ───────────────────────────────────────
       const candidates = dump.placeCandidates ?? [];
@@ -249,7 +261,8 @@ async function main() {
           await tx.insert(placeVisits).values({ userId: uidRow, placeId: r.placeId, source: 'rating', visitedAt: at }).onConflictDoNothing();
           ratingCount++;
         }
-        const wish = [...new Set((Array.isArray(p.wishlist) ? p.wishlist : []) as string[])];
+        // Избранное удалённого — личное и никому не нужно; оценки остаются
+        const wish = deletedUids.has(uid) ? [] : [...new Set((Array.isArray(p.wishlist) ? p.wishlist : []) as string[])];
         const gone = wish.filter((id) => !placeIds.has(id));
         if (gone.length) list.push(`избранное: ${gone.length} несуществующих мест отброшено`);
         const fav = wish.filter((id) => placeIds.has(id)).map((placeId) => ({ userId: uidRow, placeId }));
