@@ -68,12 +68,19 @@ async function whereOf(f: PlacesFilter): Promise<{ where: Fragment }> {
   const q = f.search?.trim();
   if (q) {
     const pattern = likePattern(q);
-    // Название и краткий текст на любом языке или название области места и её родителей (кроме страны)
+    // Название и краткий текст на любом языке или название области места и её родителей (кроме страны).
+    // Подходящие области — один маленький запрос заранее: подзапрос по областям на каждое место съедал почти всё время.
+    // Тексты — через in (…): Postgres ищет по trgm-индексам один раз, а не для каждого места
+    const areaPaths = (await sql<{ path: string }[]>`
+      select distinct up.path from areas up join area_translations atr on atr.area_id = up.id
+      where up.kind <> 'country' and atr.name ilike ${pattern}`).map((r) => r.path);
+    const inArea = areaPaths.length
+      ? sql`or a.path = any(${areaPaths}) or a.path like any(${areaPaths.map((path) => `${path}/%`)})`
+      : sql``;
     parts.push(sql`(
-      exists (select 1 from place_translations tr where tr.place_id = p.id
-        and (tr.name ilike ${pattern} or tr.short_description ilike ${pattern}))
-      or exists (select 1 from areas up join area_translations atr on atr.area_id = up.id
-        where up.kind <> 'country' and (a.path = up.path or a.path like up.path || '/%') and atr.name ilike ${pattern})
+      p.id in (select tr.place_id from place_translations tr
+        where tr.name ilike ${pattern} or tr.short_description ilike ${pattern})
+      ${inArea}
     )`);
   }
 
