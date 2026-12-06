@@ -2,7 +2,7 @@
 import { sql } from 'drizzle-orm';
 import {
   bigint, boolean, check, date, foreignKey, index, integer, numeric, pgTable, primaryKey, real, smallint,
-  text, time, timestamp, uuid,
+  jsonb, text, time, timestamp, uuid,
 } from 'drizzle-orm/pg-core';
 import { CONTENT_STATUSES, createdAt, geographyPoint, inList, md5Of, updatedAt } from './common';
 import { areas, locales, tags } from './reference';
@@ -167,3 +167,32 @@ export const placeSlugHistory = pgTable('place_slug_history', {
   placeId: text('place_id').notNull().references(() => places.id, { onDelete: 'cascade' }),
   createdAt: createdAt(),
 });
+
+/**
+ * Коэффициенты веса места (одна строка). Вес считает SQL-функция compute_place_weight (drizzle/0006),
+ * правка строки пересчитывает вес всех мест. Формула — docs/recommendations.md, раздел 1
+ */
+export const placeWeightConfig = pgTable(
+  'place_weight_config',
+  {
+    id: boolean('id').primaryKey().default(true),
+    shareCategory: real('share_category').notNull().default(0.3),
+    shareRatings: real('share_ratings').notNull().default(0.3),
+    shareTier: real('share_tier').notNull().default(0.25),
+    sharePhotos: real('share_photos').notNull().default(0.15),
+    /** Уверенность в оценках: n / (n + K) */
+    ratingsK: real('ratings_k').notNull().default(3),
+    /** Балл категории или тега (unesco) 0..1; место берёт максимум по своим */
+    categoryScores: jsonb('category_scores')
+      .$type<Record<string, number>>()
+      .notNull()
+      .default({ nationalPark: 1, unesco: 1, historical: 0.8, beach: 0.6, view: 0.6, hiking: 0.5, camping: 0.4 }),
+    tierScores: jsonb('tier_scores').$type<Record<string, number>>().notNull().default({ S: 1, M: 0.6, L: 0.3 }),
+    /** Пустой tier считается таким */
+    tierDefault: text('tier_default').notNull().default('M'),
+    /** С этого числа фото — 1.0, меньше (но не 0) — 0.5 */
+    photosFull: smallint('photos_full').notNull().default(3),
+    updatedAt: updatedAt(),
+  },
+  (t) => [check('place_weight_config_single_row', sql`${t.id}`)],
+);

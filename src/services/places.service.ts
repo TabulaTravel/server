@@ -119,15 +119,15 @@ export const loadPlaces = (ids: string[], shape: Shape) => loadLegacyPlaces(ids,
 /** Точки для карты: id, [lng, lat] и теги (по ним фронт выбирает цвет и размер точки) */
 export async function getMapPoints(filters: PlacesFilter = {}): Promise<MapPoint[]> {
   const { where } = await whereOf(filters);
-  const rows = await sql<{ id: string; lng: number; lat: number; tags: string[] }[]>`
-    select p.id, ST_X(p.location::geometry) lng, ST_Y(p.location::geometry) lat,
+  const rows = await sql<{ id: string; lng: number; lat: number; tags: string[]; weight: number }[]>`
+    select p.id, p.weight, ST_X(p.location::geometry) lng, ST_Y(p.location::geometry) lat,
       array(select t.tag_key from place_tags t join tags g on g.key = t.tag_key
             where t.place_id = p.id and g.group_key <> 'religion' order by g.group_key, g.sort)
         || case when p.admission = 'free' then array['free'] else array[]::text[] end tags
     from public_places p left join areas a on a.id = p.area_id
     where ${where}
     order by ${orderOf(filters)}`;
-  return rows.map((r) => ({ id: r.id, lngLat: [r.lng, r.lat], tags: r.tags }));
+  return rows.map((r) => ({ id: r.id, lngLat: [r.lng, r.lat], tags: r.tags, weight: r.weight }));
 }
 
 /** Теги, которые можно поставить месту (подсказки в редакторе): справочник без религий и free */

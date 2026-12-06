@@ -69,7 +69,8 @@ export interface PlacesFilter {
 export interface MapPoint {
   id: string;
   lngLat: [number, number]; // уже в порядке [lng, lat], в базе встречаются оба порядка
-  tags: PlaceTag[]; // по ним фронт выбирает цвет и размер точки
+  tags: PlaceTag[]; // по ним фронт выбирает цвет точки
+  weight: number; // вес места 0..1 (docs/recommendations.md): размер точки и порядок отрисовки
 }
 
 /** card — без extendedDescription (90% веса), для списков и карточек */
