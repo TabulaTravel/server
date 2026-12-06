@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
+import { COMPANIONS, TRANSPORTS } from '../db/schema/recommendations';
 import { LOCALES } from '../types';
 
 /**
@@ -38,6 +39,15 @@ export const collectionSchema = z.object({
   collectionPhotos: z.array(httpUrl).max(50).optional(),
   placeIds: z.array(idSchema).max(500).optional(),
   isPublic: z.boolean().optional(),
+});
+
+/** Ответы онбординга (docs/recommendations.md, раздел 2). Ключи тегов проверяет сервис по справочнику */
+const tagKey = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'invalid tag');
+export const interestsSchema = z.object({
+  categories: z.array(tagKey).max(50).optional(),
+  companions: z.array(z.enum(COMPANIONS)).max(COMPANIONS.length).optional(),
+  religions: z.array(tagKey).max(50).optional(),
+  transport: z.enum(TRANSPORTS).nullable().optional(),
 });
 
 function fail(res: Response, error: z.ZodError, root = 'body') {

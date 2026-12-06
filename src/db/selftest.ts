@@ -2,7 +2,7 @@
 // npm run db:selftest (после db:migrate и db:seed)
 import { and, eq, sql as dsql } from 'drizzle-orm';
 import { db, sql } from './client';
-import { places, placeSlugHistory, placeTranslations, publicPlaces, ratings, users } from './schema';
+import { places, placeSlugHistory, placeTranslations, publicPlaces, ratings, userInterests, users } from './schema';
 
 class Rollback extends Error {}
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -129,6 +129,14 @@ async function main() {
       await tx.update(users).set({ status: 'deleted', firebaseUid: null, email: null }).where(eq(users.id, u1.id));
       check('удалённый пользователь обезличен, оценки на месте', (await tx.select().from(ratings).where(eq(ratings.userId, u1.id))).length === 1);
       await expectError('активный пользователь без uid отклонён', (sp) => sp.insert(users).values({ email: 'x@test' }), tx);
+
+      // Ответы онбординга: неизвестные «с кем» и транспорт отклоняются
+      await tx.insert(userInterests).values({ userId: u2.id, companions: ['kids', 'dog'], transport: 'public' });
+      check('ответы онбординга сохраняются', (await tx.select().from(userInterests).where(eq(userInterests.userId, u2.id))).length === 1);
+      await expectError('неизвестный «с кем» отклонён',
+        (sp) => sp.update(userInterests).set({ companions: ['alien' as 'kids'] }).where(eq(userInterests.userId, u2.id)), tx);
+      await expectError('неизвестный транспорт отклонён',
+        (sp) => sp.update(userInterests).set({ transport: 'horse' as 'car' }).where(eq(userInterests.userId, u2.id)), tx);
 
       // Поиск рядом: места в 5 км от Котеля
       const near = await tx.execute<{ id: string }>(dsql`select id from places where id like 't-%'
