@@ -14,6 +14,12 @@ export type PlacesSort = 'rating' | 'popular';
 
 /** Средняя как в ответе (округление до десятых): фильтр minRating сравнивает с тем, что видит пользователь */
 const AVG = sql`round(p.rating_sum::numeric / nullif(p.rating_count, 0), 1)`;
+/**
+ * Оценка с учётом числа оценок — та же, что часть «оценки» в весе места (docs/recommendations.md, 1.2):
+ * средняя подтягивается к нейтральной 0.5 с уверенностью n / (n + K). Одна «10» не обходит четыре «9.8»
+ */
+const CONFIDENT_RATING = sql`(0.5 + (p.rating_sum::real / nullif(p.rating_count, 0) / 10 - 0.5)
+  * p.rating_count / (p.rating_count + (select ratings_k from place_weight_config)))`;
 
 const and = (parts: Fragment[]) => parts.reduce((acc, part) => sql`${acc} and ${part}`, sql`true`);
 
@@ -96,8 +102,8 @@ async function whereOf(f: PlacesFilter): Promise<{ where: Fragment }> {
 function orderOf(f: PlacesFilter, sort?: PlacesSort): Fragment {
   // При равенстве — порядок id, чтобы страницы списка не перемешивались
   const byId = sql`p.id collate "C"`;
-  if (sort === 'rating') return sql`${AVG} desc, p.rating_count desc, ${byId}`;
-  if (sort === 'popular') return sql`p.rating_count desc, ${byId}`;
+  if (sort === 'rating') return sql`${CONFIDENT_RATING} desc, p.rating_count desc, ${byId}`;
+  if (sort === 'popular') return sql`p.rating_count desc, ${AVG} desc nulls last, ${byId}`;
   if (f.ids) return sql`array_position(${f.ids}::text[], p.id)`;
   // По умолчанию — от самых весомых мест к самым лёгким (places.weight, docs/recommendations.md)
   return sql`p.weight desc, ${byId}`;
