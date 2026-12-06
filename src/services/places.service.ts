@@ -94,12 +94,13 @@ async function whereOf(f: PlacesFilter): Promise<{ where: Fragment }> {
 }
 
 function orderOf(f: PlacesFilter, sort?: PlacesSort): Fragment {
-  // По умолчанию — порядок id, как отдавал Firestore
+  // При равенстве — порядок id, чтобы страницы списка не перемешивались
   const byId = sql`p.id collate "C"`;
   if (sort === 'rating') return sql`${AVG} desc, p.rating_count desc, ${byId}`;
   if (sort === 'popular') return sql`p.rating_count desc, ${byId}`;
   if (f.ids) return sql`array_position(${f.ids}::text[], p.id)`;
-  return byId;
+  // По умолчанию — от самых весомых мест к самым лёгким (places.weight, docs/recommendations.md)
+  return sql`p.weight desc, ${byId}`;
 }
 
 /** id мест по фильтрам в порядке выдачи. Мест сотни-тысячи: список id лёгкий, тексты грузятся только для страницы */
