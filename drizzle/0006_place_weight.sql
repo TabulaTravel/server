@@ -18,9 +18,8 @@ CREATE FUNCTION compute_place_weight(pid text) RETURNS real LANGUAGE sql STABLE 
           THEN (p.rating_sum::real / p.rating_count / 10 - 0.5) * p.rating_count / (p.rating_count + c.ratings_k)
           ELSE 0 END)
       + c.share_tier * coalesce((c.tier_scores ->> coalesce(p.tier, c.tier_default))::real, 0)
-      + c.share_photos * (
-        SELECT CASE WHEN count(*) = 0 THEN 0 WHEN count(*) < c.photos_full THEN 0.5 ELSE 1 END
-        FROM place_media WHERE place_id = p.id)
+      -- фото: есть хотя бы одно — 1, нет — 0
+      + c.share_photos * (CASE WHEN EXISTS (SELECT 1 FROM place_media WHERE place_id = p.id) THEN 1 ELSE 0 END)
     )::real
   FROM places p CROSS JOIN place_weight_config c
   WHERE p.id = pid

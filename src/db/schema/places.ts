@@ -191,8 +191,6 @@ export const placeWeightConfig = pgTable(
     /** tier пайплайна — масштаб истории места: S смотровые, пикник, кемпинг; M место с историей; L крупная история */
     /** Пустой tier считается таким */
     tierDefault: text('tier_default').notNull().default('M'),
-    /** С этого числа фото — 1.0, меньше (но не 0) — 0.5 */
-    photosFull: smallint('photos_full').notNull().default(3),
     updatedAt: updatedAt(),
   },
   (t) => [check('place_weight_config_single_row', sql`${t.id}`)],

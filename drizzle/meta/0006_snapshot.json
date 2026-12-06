@@ -1500,13 +1500,6 @@
           "notNull": true,
           "default": "'M'"
         },
-        "photos_full": {
-          "name": "photos_full",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 3
-        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp with time zone",
