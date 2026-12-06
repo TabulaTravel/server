@@ -176,10 +176,10 @@ export const placeWeightConfig = pgTable(
   'place_weight_config',
   {
     id: boolean('id').primaryKey().default(true),
-    shareCategory: real('share_category').notNull().default(0.3),
+    shareCategory: real('share_category').notNull().default(0.25),
     shareRatings: real('share_ratings').notNull().default(0.3),
-    shareTier: real('share_tier').notNull().default(0.25),
-    sharePhotos: real('share_photos').notNull().default(0.15),
+    shareTier: real('share_tier').notNull().default(0.4),
+    sharePhotos: real('share_photos').notNull().default(0.05),
     /** Уверенность в оценках: n / (n + K) */
     ratingsK: real('ratings_k').notNull().default(3),
     /** Балл категории или тега (unesco) 0..1; место берёт максимум по своим */

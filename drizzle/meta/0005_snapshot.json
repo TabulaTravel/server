@@ -1449,7 +1449,7 @@
           "type": "real",
           "primaryKey": false,
           "notNull": true,
-          "default": 0.3
+          "default": 0.25
         },
         "share_ratings": {
           "name": "share_ratings",
@@ -1463,14 +1463,14 @@
           "type": "real",
           "primaryKey": false,
           "notNull": true,
-          "default": 0.25
+          "default": 0.4
         },
         "share_photos": {
           "name": "share_photos",
           "type": "real",
           "primaryKey": false,
           "notNull": true,
-          "default": 0.15
+          "default": 0.05
         },
         "ratings_k": {
           "name": "ratings_k",
