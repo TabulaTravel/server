@@ -31,6 +31,8 @@ router.post('/', authenticate, requireAdmin, placesController.createPlace);
 
 // PATCH /api/places/:id — обновить поля места (только admin)
 router.patch('/:id', authenticate, requireAdmin, placesController.updatePlace);
+// GET /api/places/:id/weight — разбор веса места по частям (админка)
+router.get('/:id/weight', authenticate, requireAdmin, placesController.getPlaceWeight);
 
 // DELETE /api/places/:id — удалить место (только admin)
 router.delete('/:id', authenticate, requireAdmin, placesController.deletePlace);

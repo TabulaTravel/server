@@ -73,6 +73,15 @@ export interface MapPoint {
   weight: number; // вес места 0..1 (docs/recommendations.md): размер точки и порядок отрисовки
 }
 
+/** Разбор веса места для админки: доля части в весе и её балл 0..1 */
+export interface PlaceWeight {
+  weight: number;
+  category: { share: number; score: number; key: string | null };
+  ratings: { share: number; score: number; count: number; average: number | null; k: number };
+  tier: { share: number; score: number; tier: 'S' | 'M' | 'L' | null; used: string };
+  photos: { share: number; score: number; count: number };
+}
+
 /** card — без extendedDescription (90% веса), для списков и карточек */
 export type PlaceView = 'full' | 'card';
 export type PlaceCard = Omit<Place, 'extendedDescription'>;

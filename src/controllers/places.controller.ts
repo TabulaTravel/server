@@ -238,6 +238,22 @@ export async function updatePlace(req: Request<{ id: string }>, res: Response, n
 }
 
 /**
+ * GET /api/places/:id/weight — как посчитан вес места (admin only)
+ */
+export async function getPlaceWeight(req: Request<{ id: string }>, res: Response, next: NextFunction) {
+  try {
+    const data = await placesService.getPlaceWeight(req.params.id);
+    if (!data) {
+      res.status(404).json({ error: 'Place not found' });
+      return;
+    }
+    res.json({ data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
  * DELETE /api/places/:id — удалить место (admin only)
  */
 export async function deletePlace(req: Request<{ id: string }>, res: Response, next: NextFunction) {
