@@ -67,7 +67,7 @@ function parseFilters(query: Request['query']): PlacesFilter | string {
  * GET /api/places
  * Фильтры — см. parseFilters.
  * view=card — без extendedDescription; lang=xx — тексты только на xx и en.
- * sort=rating|popular — лучшие по оценке (только оценённые) или с наибольшим числом оценок.
+ * sort=rating|popular — лучшие по оценке (только оценённые) или с наибольшим числом оценок; без sort — по весу места.
  * page/limit — пагинация (limit по умолчанию 20, максимум 100).
  * Без page/limit: с ids (до 200) — все эти места; иначе весь список, но только админу и доверенному серверу
  * (x-internal-key), остальным 400 — полный список весит мегабайты.
@@ -131,7 +131,7 @@ export async function getAll(req: Request, res: Response, next: NextFunction) {
 }
 
 /**
- * GET /api/places/map-points — точки для карты: { id, lngLat, tags } без текстов и фото.
+ * GET /api/places/map-points — точки для карты: { id, lngLat, tags, weight } без текстов и фото.
  * Те же фильтры, что у GET /api/places. Карточку места карта грузит при наведении: GET /api/places/:id?view=card&lang=xx
  */
 export async function getMapPoints(req: Request, res: Response, next: NextFunction) {
