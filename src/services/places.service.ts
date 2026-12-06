@@ -120,6 +120,21 @@ export async function findPlaceIds(filters: PlacesFilter = {}, sort?: PlacesSort
   return rows.map((r) => r.id);
 }
 
+/**
+ * Места, которые онбординг предлагает оценить (docs/recommendations.md, раздел 2, вопрос 5): самые посещаемые
+ * (place_visits), при равенстве — по весу. Без оценённых пользователем и закрытых. search — тот же поиск, что в списке
+ */
+export async function findOnboardingPlaceIds(userId: string, search?: string): Promise<string[]> {
+  const { where } = await whereOf({ search });
+  const rows = await sql<{ id: string }[]>`
+    select p.id from public_places p left join areas a on a.id = p.area_id
+    where ${where} and p.closed_source is null
+      and not exists (select 1 from ratings r where r.place_id = p.id and r.user_id = ${userId})
+    order by (select count(*) from place_visits v where v.place_id = p.id) desc, p.weight desc, p.id collate "C"
+    limit (select onboarding_places from recommendation_config)`;
+  return rows.map((r) => r.id);
+}
+
 /** Места по id в прежнем формате и в порядке ids */
 export const loadPlaces = (ids: string[], shape: Shape) => loadLegacyPlaces(ids, shape);
 

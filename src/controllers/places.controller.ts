@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import * as placesService from '../services/places.service';
+import { userIdOf } from '../middleware/authenticate';
 import { isInternalRequest } from '../middleware/trusted';
 import { LOCALES, Locale, PlacesFilter, PlaceView } from '../types';
 
@@ -143,6 +144,27 @@ export async function getMapPoints(req: Request, res: Response, next: NextFuncti
       return;
     }
     const data = await placesService.getMapPoints(filters);
+    res.json({ data, count: data.length });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * GET /api/places/onboarding — места для быстрой оценки в онбординге: самые посещаемые, кроме оценённых
+ * пользователем и закрытых; search — найти место не из списка. Количество — recommendation_config.onboarding_places.
+ * view и lang — как у списка (по умолчанию card)
+ */
+export async function getOnboardingPlaces(req: Request, res: Response, next: NextFunction) {
+  try {
+    const shape = parseShape({ view: 'card', ...req.query });
+    if (typeof shape === 'string') {
+      res.status(400).json({ error: shape });
+      return;
+    }
+    const search = typeof req.query.search === 'string' ? req.query.search.slice(0, 100) : undefined;
+    const ids = await placesService.findOnboardingPlaceIds(userIdOf(req), search);
+    const data = await placesService.loadPlaces(ids, shape);
     res.json({ data, count: data.length });
   } catch (err) {
     next(err);

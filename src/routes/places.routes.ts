@@ -8,6 +8,9 @@ const router = Router();
 // optionalAuth: полный список без пагинации отдаётся только админу
 router.get('/', optionalAuth, placesController.getAll);
 
+// GET /api/places/onboarding — места для быстрой оценки в онбординге рекомендаций (до /:id)
+router.get('/onboarding', authenticate, placesController.getOnboardingPlaces);
+
 // GET /api/places/tags — все теги мест (до /:id)
 router.get('/tags', placesController.getTags);
 

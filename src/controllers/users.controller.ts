@@ -1,5 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import * as usersService from '../services/users.service';
+import * as interestsService from '../services/interests.service';
+import { userIdOf } from '../middleware/authenticate';
 
 
 /**
@@ -72,6 +74,31 @@ export async function updateMe(req: Request, res: Response, next: NextFunction) 
       return;
     }
     res.json({ data: updated });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * GET /api/users/me/interests
+ * { interests | null, onboarding: { needed, ratingCount, minRatings, ratingsNeeded }, options: { categories, religions } }.
+ * interests = null — вопросы 1–4 не проходил; onboarding.needed — показывать онбординг на странице рекомендаций.
+ */
+export async function getInterests(req: Request, res: Response, next: NextFunction) {
+  try {
+    res.json({ data: await interestsService.getInterests(userIdOf(req)) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * PUT /api/users/me/interests — { categories?, companions?, religions?, transport? }; не присланное — пусто
+ * («пропустил»). Ответ — как у GET.
+ */
+export async function putInterests(req: Request, res: Response, next: NextFunction) {
+  try {
+    res.json({ data: await interestsService.saveInterests(userIdOf(req), req.body) });
   } catch (err) {
     next(err);
   }

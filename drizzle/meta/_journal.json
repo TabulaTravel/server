@@ -64,6 +64,13 @@
       "when": 1796570883964,
       "tag": "0008_place_weight_parts",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796573085011,
+      "tag": "0009_onboarding",
+      "breakpoints": true
     }
   ]
 }

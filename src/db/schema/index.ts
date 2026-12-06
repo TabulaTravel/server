@@ -9,3 +9,4 @@ export * from './activity';
 export * from './collections';
 export * from './system';
 export * from './views';
+export * from './recommendations';
