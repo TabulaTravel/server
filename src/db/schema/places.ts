@@ -187,7 +187,8 @@ export const placeWeightConfig = pgTable(
       .$type<Record<string, number>>()
       .notNull()
       .default({ nationalPark: 1, unesco: 1, historical: 0.8, beach: 0.6, view: 0.6, hiking: 0.5, camping: 0.4 }),
-    tierScores: jsonb('tier_scores').$type<Record<string, number>>().notNull().default({ S: 1, M: 0.6, L: 0.3 }),
+    tierScores: jsonb('tier_scores').$type<Record<string, number>>().notNull().default({ S: 0.3, M: 0.6, L: 1 }),
+    /** tier пайплайна — масштаб истории места: S смотровые, пикник, кемпинг; M место с историей; L крупная история */
     /** Пустой tier считается таким */
     tierDefault: text('tier_default').notNull().default('M'),
     /** С этого числа фото — 1.0, меньше (но не 0) — 0.5 */

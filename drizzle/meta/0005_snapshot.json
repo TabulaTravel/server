@@ -1491,7 +1491,7 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true,
-          "default": "'{\"S\":1,\"M\":0.6,\"L\":0.3}'::jsonb"
+          "default": "'{\"S\":0.3,\"M\":0.6,\"L\":1}'::jsonb"
         },
         "tier_default": {
           "name": "tier_default",
