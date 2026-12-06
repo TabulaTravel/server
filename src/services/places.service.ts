@@ -5,7 +5,7 @@ import { sql } from '../db/client';
 import { loadLegacyPlace, loadLegacyPlaces, Shape } from '../db/legacy/read';
 import { legacyRegionPaths } from '../db/legacy/regions';
 import { newPlaceId, PlaceWriteError, writeLegacyPlace } from '../db/legacy/write';
-import { MapPoint, Place, PlacesFilter } from '../types';
+import { MapPoint, Place, PlacesFilter, PlaceWeight } from '../types';
 
 export { PlaceWriteError };
 
@@ -173,6 +173,12 @@ export async function createPlace(fields: Record<string, unknown>): Promise<Plac
 export async function updatePlace(id: string, fields: Record<string, unknown>): Promise<Place> {
   await sql.begin((tx) => writeLegacyPlace(tx, id, fields, { create: false }));
   return (await loadLegacyPlace(id))!;
+}
+
+/** Разбор веса места по частям (place_weight_parts в базе); null — места нет */
+export async function getPlaceWeight(id: string): Promise<PlaceWeight | null> {
+  const [row] = await sql<{ parts: PlaceWeight | null }[]>`select place_weight_parts(${id}) parts`;
+  return row?.parts ?? null;
 }
 
 /**

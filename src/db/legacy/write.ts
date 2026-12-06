@@ -10,7 +10,9 @@ const TEXT_FIELDS = { placeName: 'name', shortDescription: 'short_description', 
 /** Поля, которые считаются сами или не меняются правкой — молча пропускаем */
 const IGNORED = ['id', 'slug', 'number', 'region', 'averageRating', 'ratingsCount', 'ratingsSum', 'updatedAt', 'createdAt'];
 const KNOWN = [...IGNORED, ...Object.keys(TEXT_FIELDS), 'coordinates', 'tags', 'religions', 'ticketPrice', 'schedule',
-  'contact', 'googleMapsLink', 'minVisitTime', 'favoriteMonths', 'closure', 'photos', 'category'];
+  'contact', 'googleMapsLink', 'minVisitTime', 'favoriteMonths', 'closure', 'photos', 'category', 'tier'];
+/** Масштаб истории места (шкала пайплайна, docs/recommendations.md): S — смотровые и пикник, M — с историей, L — крупная история */
+const TIERS = ['S', 'M', 'L'];
 
 /** Ошибка во входных данных: текст для админа и HTTP-статус */
 export class PlaceWriteError extends Error {
@@ -169,6 +171,12 @@ export async function writeLegacyPlace(tx: TransactionSql, id: string, f: Fields
   if (f.closure !== undefined) {
     set.closed_source = f.closure ? text(f.closure.source) : null;
     set.closed_checked_at = f.closure ? text(f.closure.checkedAt) : null;
+  }
+  if (f.tier !== undefined) {
+    if (!TIERS.includes(f.tier)) throw new PlaceWriteError('tier: нужно S, M или L');
+    set.tier = f.tier;
+  } else if (opts.create) {
+    set.tier = 'M'; // не выбрано — среднее
   }
   if (Object.keys(set).length) await tx`update places set ${tx(set)} where id = ${id}`;
 

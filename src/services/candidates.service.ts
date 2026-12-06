@@ -210,7 +210,8 @@ export async function publishCandidate(id: string, collectionIds: string[]) {
       const absent = collectionIds.filter((c) => !found.some((f) => f.slug === c));
       if (absent.length) throw new PublishError(`Коллекций нет в базе: ${absent.join(', ')}`);
 
-      const place = buildPlace(d);
+      // tier пайплайна переносится на место; без него writeLegacyPlace поставит M
+      const place = { ...buildPlace(d), ...(['S', 'M', 'L'].includes(d.tier) ? { tier: d.tier } : {}) };
       // id кандидата tiuli-…/osm-… — значит, место из импорта
       await writeLegacyPlace(tx, id, place, { create: true, origin: 'import' });
       for (const c of found) {
